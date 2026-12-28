@@ -1,0 +1,131 @@
+import DOMPurify from 'dompurify'
+import { unzipSync, strFromU8 } from 'fflate'
+import createModule from 'verovio/wasm'
+import { VerovioToolkit } from 'verovio/esm'
+import { mesuresParLigne, type Morceau } from './jeu'
+
+const max = 12 * 1024 * 1024
+
+function documentXml(texte: string) {
+  if (/<!ENTITY/i.test(texte)) throw Error('Déclaration d’entité non prise en charge.')
+  const doc = new DOMParser().parseFromString(texte,'application/xml')
+  if (doc.getElementsByTagName('parsererror').length) throw Error('Document XML illisible.')
+  return doc
+}
+
+export async function lirePartition(file: File) {
+  if (file.size > max) throw Error('Partition trop volumineuse (12 Mo maximum).')
+  let texte: string
+  if (/\.mxl$/i.test(file.name)) {
+    let taille = 0
+    const archive = unzipSync(new Uint8Array(await file.arrayBuffer()), {filter: entree => {
+      if (!/\.(musicxml|xml)$/i.test(entree.name)) return false
+      taille += entree.originalSize
+      if (taille > max) throw Error('Partition décompressée trop volumineuse.')
+      return true
+    }})
+    const meta = archive['META-INF/container.xml']
+    const nom = meta && documentXml(strFromU8(meta)).querySelector('rootfile')?.getAttribute('full-path')
+    if (!nom || !archive[nom]) throw Error('Partition absente de l’archive MXL.')
+    texte = strFromU8(archive[nom])
+  } else texte = await file.text()
+  const racine = documentXml(texte).documentElement
+  if (racine.localName !== 'score-partwise' || !racine.querySelector('part measure note pitch'))
+    throw Error('Choisis une partition MusicXML par parties contenant des notes.')
+  return texte
+}
+
+export function nettoyerSVG(svg: string) {
+  const fragment = DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true}, RETURN_DOM_FRAGMENT:true,
+    FORBID_TAGS:['style','image','foreignObject','a'], ADD_TAGS:['use'], ADD_ATTR:['xlink:href','href']})
+  if (!fragment) throw Error('Impossible de préparer la partition.')
+  fragment.querySelectorAll('.placeholder').forEach(e => e.remove())
+  fragment.querySelectorAll('use').forEach(e => {
+    if (!(e.getAttribute('xlink:href') ?? e.getAttribute('href'))?.startsWith('#')) e.remove()
+  })
+  return fragment
+}
+
+function miseEnPage(xml:string) {
+  const doc = documentXml(xml)
+  const parties = Array.from(doc.getElementsByTagNameNS('*','part'))
+  let nombre = 0
+  for (const partie of parties) {
+    const mesures = Array.from(partie.getElementsByTagNameNS('*','measure'))
+    nombre = Math.max(nombre, mesures.length)
+    mesures.forEach((mesure,i) => {
+      const impressions = Array.from(mesure.getElementsByTagNameNS('*','print'))
+      for (const indication of impressions) {
+        indication.removeAttribute('new-system')
+        indication.removeAttribute('new-page')
+        indication.removeAttribute('page-number')
+        indication.removeAttribute('blank-page')
+      }
+      if (!i || i % mesuresParLigne !== 0) return
+      const debut = impressions[0] ?? doc.createElementNS(mesure.namespaceURI,'print')
+      debut.setAttribute('new-system','yes')
+      if (!impressions.length) mesure.insertBefore(debut,mesure.firstChild)
+    })
+  }
+  return { contenu:new XMLSerializer().serializeToString(doc.documentElement),
+    sauts:nombre > mesuresParLigne ? 'line' : 'none' } as const
+}
+
+let moduleMusical: ReturnType<typeof createModule> | undefined
+export async function graver(xml: string, impression = false) {
+  const { contenu, sauts } = miseEnPage(xml)
+  moduleMusical ??= createModule()
+  const outil = new VerovioToolkit(await moduleMusical)
+  try {
+    outil.setOptions({inputFrom:'musicxml', pageWidth:impression ? 2050 : 2650, pageHeight:impression ? 2700 : 2100, header:'none',
+      footer:'none', systemMaxPerPage:impression ? 5 : 3, adjustPageHeight:true, svgViewBox:true, breaks:sauts})
+    if (!outil.loadData(contenu) || !outil.getPageCount()) throw Error('Partition illisible.')
+    const midi = outil.renderToMIDI()
+    if (!midi) throw Error('Impossible de lire les notes de cette partition.')
+    return {outil, midi}
+  } catch (e) {
+    outil.destroy()
+    throw e
+  }
+}
+
+export function reperes(outil: VerovioToolkit, m: Morceau) {
+  const etapes = m.jeu.etapes
+  const files = new Map<number, number[]>()
+  for (let p = etapes.length-1; p >= 0; p--) {
+    for (const note of etapes[p].notes) {
+      const file = files.get(note.hauteur) ?? []
+      file.push(p)
+      files.set(note.hauteur,file)
+    }
+  }
+  const positions = new Map<string, number[]>()
+  const points = etapes.map(() => [] as {id:string, gauche:boolean}[])
+  const pages = etapes.map(() => 0)
+  let precedent = 0
+  for (const groupe of outil.renderToTimemap({includeMeasures:true})) {
+    if (!groupe.on?.length) continue
+    while (precedent < etapes.length && !etapes[precedent].notes.length) precedent++
+    let avance = precedent
+    for (const joue of groupe.on) {
+      const id = outil.getNotatedIdForElement(joue) || joue
+      const hauteur = outil.getMIDIValuesForElement(id).pitch
+      const file = files.get(hauteur)
+      if (!file) continue
+      while (file.length && file[file.length-1] < precedent-1) file.pop()
+      if (!file.length || file[file.length-1] > precedent+16) continue
+      const p = file.pop()!
+      avance = Math.max(avance,p)
+      const gauche = etapes[p].notes.find(n => n.hauteur === hauteur)!.gauche
+      points[p].push({id,gauche})
+      if (!pages[p]) pages[p] = outil.getPageWithElement(id)
+      const visites = positions.get(id) ?? []
+      visites.push(p)
+      positions.set(id,visites)
+    }
+    precedent = avance
+    if (etapes[precedent+1]?.notes.length === 0) precedent++
+  }
+  for (let p=0; p<pages.length; p++) if (pages[p] < 1) pages[p] = pages[p-1] || 1
+  return {pages,points,positions}
+}

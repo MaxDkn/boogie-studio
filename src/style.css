@@ -1,0 +1,229 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --bleu: #3574d5;
+  --orange: #da6233;
+  --surface: #fff;
+  --separateur: #e6e9ee;
+  --secondaire: #656b76;
+  --marge: clamp(18px, 2.4vw, 40px);
+}
+body { color: #202126; background: var(--surface); font-size: 14px; letter-spacing: -.01em }
+button, select { cursor: pointer }
+button:focus-visible { outline: 2px solid #78b4ff; outline-offset: -2px }
+main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column }
+[hidden] { display: none !important }
+
+.bibliotheque, .studio { display: flex; height: 100dvh }
+[data-famille=Mixtes] { --couleur: #ae578d }
+[data-famille=Basses] { --couleur: #447bca }
+[data-famille=Accords] { --couleur: #b57827 }
+[data-famille=Riffs] { --couleur: #8865c5 }
+[data-famille=Licks] { --couleur: #228976 }
+[data-famille=Turnarounds] { --couleur: #c95c58 }
+aside {
+  flex: none;
+  width: clamp(222px, 19.5vw, 264px);
+  padding: 33px 13px;
+  overflow: auto;
+  background: #f7f8fa;
+  border-right: 1px solid var(--separateur);
+}
+h2 { margin: 0 12px 10px; font-size: 12px; font-weight: 600; color: var(--secondaire) }
+nav { display: grid; gap: 3px }
+nav + h2 { margin-top: 21px; padding-top: 21px; border-top: 1px solid var(--separateur) }
+nav button { width: 100%; justify-content: flex-start; gap: 10px; height: 37px; font-size: 13px; font-weight: 450 }
+nav button[aria-pressed=true] { color: #1654a3; background: #e4edfc }
+nav button span { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--secondaire) }
+nav button[aria-pressed=true] span { color: #345f98 }
+nav button svg { color: #3574d5 }
+i { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--couleur) }
+nav i { margin: 0 5px }
+.outils, .navigation, .lecteur { display: flex; align-items: center; gap: 12px; padding-inline: var(--marge); flex: none }
+.outils { padding-block: 25px 22px }
+h1 { font-size: clamp(20px, 2vw, 26px); font-weight: 610; letter-spacing: -.03em }
+.recherche { margin-left: auto; width: clamp(170px, 21vw, 325px) }
+.importer, .travailler { font-size: 13px; border-radius: 9px }
+.liste { min-height: 0; flex: 1; overflow: auto; scrollbar-color: #b6bdc9 transparent }
+.liste > div { overflow: visible; border: 0; border-radius: 0 }
+table { table-layout: fixed; border-collapse: separate; border-spacing: 0 }
+.liste thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8f9fbf5;
+  backdrop-filter: blur(25px);
+}
+.liste th, .liste td { padding: 0 10px 0 0; border-bottom: 1px solid var(--separateur) }
+.liste th { color: var(--secondaire); font-size: 12px; height: 36px }
+.liste th label { position: relative; display: flex; width: fit-content; gap: 5px; align-items: center }
+.liste th label:focus-within { outline: 2px solid #78b4ff }
+.liste select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+.liste .lecture { padding-left: var(--marge); width: calc(46px + var(--marge)) }
+.liste .famille { width: 17% }
+.liste .dessin { width: 28%; padding-right: 4% }
+.liste .duree { width: 62px }
+.liste .actions { width: calc(32px + var(--marge)); padding-right: var(--marge); white-space: nowrap }
+.piste { height: clamp(51px, 7vh, 64px); cursor: pointer }
+.piste:hover { background: #f7f9fc }
+.piste[aria-current=true] { background: #edf4ff }
+.piste[aria-current=true] .ecouter { background: var(--accent-blue); color: white; border: 0 }
+.piste button:not(.nom) { width: 30px; height: 30px; color: #737c8a }
+.piste .ecouter { border-radius: 50%; border: 1px solid #dce1e8 }
+.ecouter svg { width: 12px }
+.piste button:hover { color: #175cb6 }
+.nom { display: block; width: 100%; text-align: left; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 2 }
+.nom:hover { text-decoration: underline; text-underline-offset: 3px }
+.mobile { display: none }
+.famille i { margin-right: 8px; vertical-align: 2px }
+.piste .famille, .piste .duree { font-size: 13px; color: #5b6371 }
+.piste[aria-current=true] td { color: #1c497d }
+.motif { display: block; width: 100%; height: 27px; color: var(--couleur) }
+.duree, .progression, .navigation span { font-variant-numeric: tabular-nums }
+.menu-piste {
+  position: fixed; z-index: 20; width: min(276px, calc(100vw - 12px));
+  padding: 5px; background: #fff; border: 1px solid #dfe3ea; border-radius: 12px;
+  box-shadow: 0 8px 26px #16283d24, 0 1px 4px #16283d12;
+}
+.menu-piste button {
+  display:flex; align-items:center; gap:10px; height:39px; width:100%;
+  border-radius:7px; padding: 0 11px; font-size: 13px; text-align:left
+}
+.menu-piste button:hover, .menu-piste button:focus-visible { background:#edf4ff; color:#175cb6; outline:0 }
+.menu-piste button:disabled { opacity:.5; cursor:default }
+.info-pdf {
+  position:fixed; left:50%; transform:translateX(-50%); bottom:100px; z-index:5;
+  background:#fff; padding:10px 18px; border:1px solid var(--separateur); border-radius:10px;
+  box-shadow:0 6px 24px #16283d18; font-size:13px; overflow-wrap:anywhere; pointer-events:none
+}
+.vide { text-align: center; padding: 14vh 20px; color: var(--secondaire) }
+
+.lecteur {
+  background: #fff;
+  border-top: 1px solid var(--separateur);
+  box-shadow: 0 -4px 18px #26355008;
+}
+.lecteur { gap: 15px; padding-block: 16px }
+.disque { width: 42px; height: 42px; flex: none; border-radius: 50% }
+.disque svg { width: 18px; height: 18px }
+.details { display: grid; min-width: 0; max-width: 35% }
+.details strong { font-weight: 570; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.details span, .progression { font-size: 12px; color: #5b6371 }
+.progression { display: flex; align-items: center; gap: 12px; margin: auto; width: 35%; max-width: 450px }
+.progression span { flex: none; min-width: 3.2em; text-align: center }
+.travailler { flex: none }
+dialog {
+  margin: auto;
+  width: min(415px, 92vw);
+  border: 1px solid #dce1e8;
+  border-radius: 18px;
+  padding: 27px;
+  background: #fff;
+  color: inherit;
+  backdrop-filter: blur(32px);
+  box-shadow: 0 20px 70px #17263c26;
+}
+dialog::backdrop { background: #21304638; backdrop-filter: blur(5px) }
+dialog h1 { font-size: 20px }
+dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
+.fermer { position: absolute; right: 12px; top: 12px }
+.modele { padding-inline: 0; font-size: 13px }
+.fichiers { margin-top: 18px }
+.bibliotheque main > [role=alert] { padding-inline: var(--marge) }
+[role=alert] { color: #b12d34; margin-block: 8px }
+
+.studio {
+  color-scheme: light;
+  color: #202126;
+  background: #fff;
+  --encre: #545a65;
+  --trait: #d5d9df;
+}
+.studio main { overflow: auto }
+.navigation { padding-block: 9px; gap: 20px }
+.navigation input { flex: 1; min-width: 0; height: 4px; accent-color: var(--bleu); cursor: pointer }
+.navigation span { min-width: 53px; text-align: right; font-size: 13px; color: var(--encre) }
+.studio .retour { font-size: 13px; color: var(--encre); background: transparent }
+.studio .retour:hover { color: #175cb6 }
+.partition {
+  flex: 1;
+  min-height: 275px;
+  color: #222328;
+  display: grid;
+  grid-template-rows: repeat(3,minmax(0,1fr));
+  gap: 1vh;
+  padding: 1vh 3%;
+}
+.partition svg { display: block; width: 100%; height: 100%; min-height: 0; user-select: none }
+.studio footer { padding: 0 3.5% 2.6vh; text-align: center }
+.commandes { display: flex; justify-content: center; gap: 9px; padding: 2vh 0 }
+.commandes button {
+  background: white;
+  color: inherit;
+  border: 1px solid var(--trait);
+  box-shadow: 0 1px 2px #151c2d0a;
+}
+.commandes button:hover, .commandes button[aria-pressed=true] {
+  background: white;
+  color: #175cb6;
+  border-color: var(--bleu);
+}
+.studio button:focus-visible { outline: 2px solid var(--bleu); outline-offset: 2px }
+.studio footer small { display: block; margin: -1vh 0 1.5vh; color: var(--encre) }
+.clavier { width: 100%; display: block; background: #aab0ba; border: 1px solid #aab0ba; border-radius: 5px; user-select: none; touch-action: manipulation }
+.clavier rect { cursor: pointer }
+.clavier rect:active { filter: brightness(.8) }
+.clavier rect:focus-visible { stroke: var(--bleu); stroke-width: 3px; outline: none }
+
+@media (max-width: 1000px) {
+  aside { width: 202px; padding-inline: 9px }
+  nav button { gap: 8px; padding-inline: 9px }
+  .liste .famille { width: 112px }
+  .liste .dessin { width: 23%; padding-right: 3% }
+  .liste .duree { width: 49px }
+  .liste .actions { width: 44px; padding-right: 10px }
+  .nom, .piste .famille { font-size: 13px }
+  .progression { width: 27% }
+}
+@media (max-width: 835px) {
+  .bibliotheque { flex-direction: column }
+  aside { display: flex; width: 100%; padding: 9px; gap: 8px; overflow: auto }
+  nav { display: flex; flex: none }
+  nav button { width: auto; height: 34px }
+  nav button span, h2 { display: none }
+  .outils { padding-block: 17px }
+}
+@media (max-width: 620px) {
+  .outils { flex-wrap: wrap }
+  .outils h1 { flex: auto }
+  .recherche { width: 100%; order: 2 }
+  .dessin, .famille { display: none }
+  .progression { order: 4; width: 100%; max-width: none }
+  .mobile { display: block; color: var(--secondaire); font-size: 11px }
+  .lecteur { flex-wrap: wrap; gap: 9px; padding: 14px }
+  .travailler { padding: 0 10px; margin-left: auto }
+  .details span { font-size: 10px }
+  .liste .lecture { width: 49px; padding-left: 9px }
+  .liste .actions { width: 37px; padding-right: 4px }
+}
+.depuis-mp3 { border-top: 1px solid var(--separateur); margin-top: 22px; padding-top: 20px }
+.depuis-mp3 h3 { font-size: 15px; font-weight: 600; margin: 0 }
+.depuis-mp3 p { margin: 7px 0 15px }
+.depuis-mp3 label { display: block; margin-top: 12px; font-size: 13px }
+.depuis-mp3 textarea { display: block; margin-top: 8px; width: 100%; height: 110px; resize: vertical; font: inherit; background: #f4f6f9; padding: 9px; border-radius: 7px }
+dialog { max-height: 92dvh; overflow-y: auto }
+.classement { color:inherit; font:inherit; background:transparent; margin-left:-3px; border-radius:4px }
+.classement:hover { color:#175cb6 }
+dialog .formats { font-size:12px; color:var(--secondaire); margin-top:12px }
+.gravure { flex:1; min-height:275px; padding:0.6vh 1.5%; display:grid; grid-template-rows:minmax(0,1fr); overflow:hidden; user-select:none }
+.gravure > svg { width:100%; height:100%; min-height:0; color:#202126; fill:currentColor }
+.gravure .note { cursor:pointer; pointer-events:bounding-box }
+.gravure .note:hover { color:#4574b7 }
+.gravure .note[data-main=g] { color:var(--bleu) }
+.gravure .note[data-main=d] { color:var(--orange) }
+.gravure .note[data-main], .gravure .note[data-main] .notehead { fill:currentColor }
+/* Le SVG est assaini sans sa feuille de style. Rétablir les traits de gravure. */
+.gravure :is(ellipse,path,polygon,polyline,rect) { stroke:currentColor }
+.gravure :is(.ending,.fing,.reh,.tempo) { font-weight:bold }
+.gravure :is(.dir,.dynam,.mNum) { font-style:italic }
+.gravure .placeholder { visibility:hidden }
