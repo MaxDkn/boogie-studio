@@ -7,6 +7,21 @@ npm ci
 npm run tauri dev
 ```
 
+## Version web
+
+Sur `dev`, GitHub Actions exécute les tests et compile la version web sans la publier.
+Sur `main`, après ces vérifications, seul le contenu de `dist/` est publié sur GitHub Pages.
+Les morceaux importés dans le navigateur restent dans son stockage local.
+
+Pour la première publication, sélectionne **Settings → Pages → Build and deployment → Source → GitHub Actions** dans le dépôt GitHub. Depuis une branche `dev` à jour, crée ensuite la branche de publication avec `git push origin dev:main`. Pour les versions suivantes, fusionne `dev` dans `main`.
+
+Pour tester le même chemin en local, lance ces commandes et ouvre [la prévisualisation](http://localhost:4173/boogie-studio/).
+
+```sh
+npm run build -- --base=/boogie-studio/
+npx vite preview --base=/boogie-studio/
+```
+
 ## Bibliothèque
 
 L’application Mac s’ouvre dans une fenêtre maximisée et redimensionnable. Le seul morceau fourni est **Shuffle en do**, la ligne de basse de 12 mesures à 180 BPM. Les imports MIDI conservent leur tempo. À la migration, les anciens morceaux fournis sont archivés sur Mac dans `Morceaux/.catalogue-v13`. Les imports personnels restent dans leurs familles.
