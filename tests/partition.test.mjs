@@ -85,3 +85,11 @@ test('Chaque note du catalogue retrouve sa position dans le MusicXML et le MIDI'
     }
   } finally { await vite.close() }
 })
+
+test('Vite prépare Verovio pour le navigateur même si Node ne reconnaît pas try_table', async t => {
+  const vite = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, watch: null } })
+  t.after(() => vite.close())
+  t.mock.method(WebAssembly, 'validate', () => false)
+  const module = await vite.transformRequest('virtual:verovio')
+  assert.ok(module?.code.includes('createVerovioModule'))
+})

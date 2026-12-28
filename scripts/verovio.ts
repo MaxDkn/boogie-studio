@@ -17,9 +17,14 @@ async function modernVerovio() {
   const { default: binaryen } = await import('binaryen')
   const wasm = binaryen.readBinary(Buffer.from(statement.expression.value, 'latin1'))
   try {
+    // Validate the browser target with Binaryen. Node 24.13 cannot execute
+    // try_table, even when the browser requesting this module supports it.
+    const f = binaryen.Features
+    wasm.setFeatures(f.BulkMemory | f.BulkMemoryOpt | f.ReferenceTypes | f.Multivalue |
+      f.ExceptionHandling | f.MutableGlobals | f.NontrappingFPToInt | f.SignExt)
     wasm.runPasses(['translate-to-exnref'])
+    if (!wasm.validate()) throw Error('Invalid translated Verovio Wasm')
     const bytes = wasm.emitBinary()
-    if (!WebAssembly.validate(bytes)) throw Error('Invalid translated Verovio Wasm')
     return source.slice(0, start) + `atob("${Buffer.from(bytes).toString('base64')}")` + source.slice(end)
   } finally {
     wasm.dispose()
