@@ -123,6 +123,13 @@ dialog {
   backdrop-filter: blur(32px);
   box-shadow: 0 20px 70px #17263c26;
 }
+.rename input {
+  width: 100%; margin-top: 18px; border: 1px solid var(--separateur); border-radius: 8px;
+  padding: 9px 11px; font: inherit; background: #f7f8fa;
+}
+.rename input:focus { outline: 2px solid var(--bleu); outline-offset: 1px }
+.rename small { display: block }
+.rename form > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 21px }
 dialog::backdrop { background: #21304638; backdrop-filter: blur(5px) }
 dialog h1 { font-size: 20px }
 dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }

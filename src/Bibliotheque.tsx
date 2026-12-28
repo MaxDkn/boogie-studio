@@ -12,7 +12,7 @@ import { Button } from '@pikoloo/darwin-ui/button'
 import { SearchInput } from '@pikoloo/darwin-ui/input'
 import { Progress } from '@pikoloo/darwin-ui/progress'
 import { Table, TableHead, TableHeaderCell as Th, TableBody, TableCell as Td } from '@pikoloo/darwin-ui/table'
-import { ArrowRight, ArrowUpDown, ChevronRight, Check, Copy, FolderOpen, Star, FileDown, Library, Play, Square, Upload, X } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, ChevronRight, Check, Copy, FolderOpen, Star, FileDown, Library, Pencil, Play, Square, Upload, X } from 'lucide-react'
 
 function Lecture({ active }: { active: boolean }) {
   const Icone = active ? Square : Play
@@ -58,11 +58,61 @@ type Props = {
   ouverte: boolean, travailler: (m: Morceau) => void
 }
 const groupes = ['Tous les morceaux', 'Favoris', 'Mes imports']
-function lireFavoris(): string[] {
-  try { return JSON.parse(localStorage.getItem('boogie.favoris') || '[]') } catch { return [] }
+function lireFavoris(tracks:Morceau[]): string[] {
+  if (!isTauri()) return []
+  try {
+    const ids = localStorage.getItem('boogie.favoriteIds')
+    if (ids) return JSON.parse(ids)
+    const noms:string[] = JSON.parse(localStorage.getItem('boogie.favoris') || '[]')
+    return tracks.filter(m=>noms.includes(m.nom)).map(m=>m.id)
+  } catch { return [] }
 }
 
-export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enregistrer, ouverte, travailler }: Props) {
+function RenameDialog({track, tracks, onSave, onCancel}: {
+  track:Morceau, tracks:Morceau[], onSave:(title:string)=>void, onCancel:()=>void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [title, setTitle] = useState(track.nom)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const name = title.trim()
+  const duplicate = tracks.some(m=>m.id!==track.id && normaliser(name)===normaliser(m.nom))
+  const disabled = !name || name===track.nom || duplicate || saving
+  useEffect(() => {
+    dialog.current?.showModal()
+    input.current?.select()
+  },[])
+  async function save() {
+    if (disabled) return
+    setSaving(true)
+    try {
+      await invoke('rename_track',{id:track.id,previous:track.nom,title:name})
+      onSave(name)
+    } catch (e) {
+      setError(String(e))
+      setSaving(false)
+    }
+  }
+  return <dialog className="rename" ref={dialog} aria-labelledby="rename-title"
+    onCancel={e=>{e.preventDefault(); if (!saving) onCancel()}}>
+    <form onSubmit={e=>{e.preventDefault(); void save()}}>
+      <h1 id="rename-title">Renommer le morceau</h1>
+      <input ref={input} aria-label="Nouveau titre" value={title} maxLength={255} disabled={saving}
+        onChange={e=>{setTitle(e.target.value); setError('')}} required />
+      {(duplicate || error) && <small role="alert">{duplicate ? 'Un morceau porte déjà ce titre.' : error}</small>}
+      <div>
+        <Button type="button" disabled={saving} onClick={onCancel}>Annuler</Button>
+        <Button type="submit" variant="primary" disabled={disabled}>Renommer</Button>
+      </div>
+    </form>
+  </dialog>
+}
+
+export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, imports, enregistrer, ouverte, travailler }: Props) {
+  const desktop = isTauri()
+  const [etudes, setEtudes] = useState(initiales)
+  const [editing, setEditing] = useState<Morceau|null>(null)
   const [menu, ouvrirMenu] = useState<{m:Morceau,x:number,y:number} | null>(null)
   const panneau = useRef<HTMLDivElement>(null)
   const [exportation, enCours] = useState(false)
@@ -102,7 +152,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
   }
   const [filtre, filtrer] = useState(groupes[0])
   const [texte, rechercher] = useState('')
-  const [favoris, marquer] = useState(lireFavoris)
+  const [favoris, marquer] = useState(()=>lireFavoris([...etudes,...imports]))
   const [selection, choisir] = useState(etudes[0])
   const [lecture, lire] = useState<Morceau | null>(null)
   const [pas, avancer] = useState(-1)
@@ -136,7 +186,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
   const liste = useRef<HTMLDivElement>(null)
   const tous = [...imports, ...etudes]
   const correspond = (m: Morceau, f: string) => f === groupes[0] || f === m.famille ||
-    (f === 'Favoris' && favoris.includes(m.nom)) || (f === 'Mes imports' && imports.includes(m))
+    (f === 'Favoris' && favoris.includes(m.id)) || (f === 'Mes imports' && imports.includes(m))
   const visibles = tous.filter(m => correspond(m, filtre) && normaliser(m.nom + ' ' + m.famille).includes(normaliser(texte)))
   if (ordre === 'nom') visibles.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
   if (ordre === 'court' || ordre === 'long') visibles.sort((a,b) => (a.jeu.duree - b.jeu.duree) * (ordre === 'court' ? 1 : -1))
@@ -155,13 +205,26 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
     choisir(m)
     travailler(m)
   }
-  function favori(nom: string) {
-    const ajout = !favoris.includes(nom)
-    const prochain = ajout ? [...favoris, nom] : favoris.filter(f => f !== nom)
-    if (filtre === 'Favoris' && lecture?.nom === nom) lire(null)
-    marquer(prochain)
-    try { localStorage.setItem('boogie.favoris', JSON.stringify(prochain)) }
+  useEffect(() => {
+    if (!desktop) return
+    try { localStorage.setItem('boogie.favoriteIds', JSON.stringify(favoris)) }
     catch { alerter('Les favoris seront conservés pour cette session seulement.') }
+  },[desktop,favoris])
+
+  function favori(id: string) {
+    if (!desktop) return
+    if (filtre === 'Favoris' && lecture?.id === id) lire(null)
+    marquer(ids=>ids.includes(id) ? ids.filter(f=>f!==id) : [...ids,id])
+  }
+
+  function renamed(track:Morceau, title:string) {
+    const updated = {...track,nom:title}
+    const replace = (m:Morceau)=>m.id===track.id ? updated : m
+    if (imports.includes(track)) enregistrer(imports.map(replace))
+    else setEtudes(etudes.map(replace))
+    choisir(updated)
+    if (!normaliser(title+' '+track.famille).includes(normaliser(texte))) rechercher('')
+    setEditing(null)
   }
 
   async function importer(fichiers: File[]) {
@@ -215,7 +278,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
   return <div className="bibliotheque" hidden={!ouverte}>
     <aside>
       <h2>Bibliothèque</h2>
-      <nav>{groupes.slice(0, dansProjet ? 3 : 2).map(categorie)}</nav>
+      <nav>{groupes.slice(0, dansProjet ? 3 : desktop ? 2 : 1).map(categorie)}</nav>
       <h2>Familles</h2>
       <nav>{familles.map((f, i) => categorie(f, i + 3))}</nav>
     </aside>
@@ -224,7 +287,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
         <h1>{filtre}</h1>
         <SearchInput wrapperClassName="recherche" aria-label="Rechercher" placeholder="Rechercher" value={texte}
           onChange={e => { lire(null); rechercher(e.target.value) }} />
-        {isTauri() && !dansProjet && <Button onClick={linkProject}>
+        {desktop && !dansProjet && <Button onClick={linkProject}>
           <FolderOpen size={16}/> Lier le projet
         </Button>}
         {dansProjet && <>
@@ -259,7 +322,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
           <TableBody>
             {visibles.map(m => {
               const joue = m === lecture
-              return <tr key={m.nom} className="piste" data-famille={m.famille}
+              return <tr key={m.id} className="piste" data-famille={m.famille}
                 onContextMenu={e=>{
                   e.preventDefault()
                   const rect = e.currentTarget.getBoundingClientRect()
@@ -316,7 +379,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
     </main>
     {menu && <div className="menu-piste" ref={panneau} role="menu" aria-label={menu.m.nom}
       style={{left:Math.max(6,Math.min(menu.x,window.innerWidth-284)),
-        top:Math.max(6,Math.min(menu.y,window.innerHeight-101))}}
+        top:Math.max(6,Math.min(menu.y,window.innerHeight-(dansProjet ? 137 : desktop ? 98 : 59)))}}
       onContextMenu={e=>e.preventDefault()}
       onKeyDown={e=>{
         if (e.key==='Escape' || e.key==='Tab') ouvrirMenu(null)
@@ -326,13 +389,20 @@ export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enre
           boutons.find(b=>b!==document.activeElement)?.focus()
         }
       }}>
-      <button role="menuitem" onClick={()=>{favori(menu.m.nom);ouvrirMenu(null)}}>
-        <Star size={16}/>{favoris.includes(menu.m.nom) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-      </button>
+      {dansProjet && <button role="menuitem" disabled={chargement} onClick={()=>{
+        lire(null); setEditing(menu.m); ouvrirMenu(null)
+      }}>
+        <Pencil size={16}/>Renommer
+      </button>}
+      {desktop && <button role="menuitem" onClick={()=>{favori(menu.m.id);ouvrirMenu(null)}}>
+        <Star size={16}/>{favoris.includes(menu.m.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      </button>}
       <button role="menuitem" disabled={exportation} onClick={()=>void pdf(menu.m)}>
         <FileDown size={16}/>Exporter la partition en PDF
       </button>
     </div>}
+    {dansProjet && editing && <RenameDialog track={editing} tracks={tous}
+      onSave={title=>renamed(editing,title)} onCancel={()=>setEditing(null)} />}
     {dansProjet && <dialog ref={fenetre} aria-labelledby="titre-import" onClose={() => alerter('')}>
       <Button.Icon variant="ghost" className="fermer" aria-label="Fermer" onClick={() => fenetre.current?.close()}><X size={16}/></Button.Icon>
       <h1 id="titre-import">Importer des morceaux</h1>

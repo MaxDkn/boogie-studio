@@ -38,6 +38,16 @@ test('Le catalogue web suit les fichiers et les changements de famille sans emba
   assert.throws(()=>readTracks(racine),/Fichier attendu/)
 })
 
+test('La basse intégrée peut changer de titre sans dupliquer sa partition', t => {
+  const root = mkdtempSync(join(tmpdir(), 'boogie-bass-'))
+  t.after(() => rmSync(root, { recursive:true, force:true }))
+  const dir = join(root,'bass','bass-in-c--studio-basse')
+  mkdirSync(dir, {recursive:true})
+  const bass = {id:'studio-basse',nom:'Bass in C',famille:'Basses',origine:'catalogue'}
+  writeFileSync(join(dir,'metadata.json'), JSON.stringify(bass))
+  assert.deepEqual(readTracks(root), [{...bass,midi:''}])
+})
+
 test('Le navigateur reste en lecture seule et Tauri reçoit le MIDI à enregistrer', async t => {
   const vite = await createServer({optimizeDeps:{noDiscovery:true,include:[]},
     server:{middlewareMode:true,ws:false,hmr:false,watch:null}})
@@ -51,6 +61,8 @@ test('Le navigateur reste en lecture seule et Tauri reçoit le MIDI à enregistr
   assert.equal(web.dansProjet,false)
   assert.equal(web.alerte,'')
   const midi = web.etudes[0].midi
+  const bass = readTracks('tracks').find(f=>f.id==='studio-basse')
+  assert.equal(web.etudes[0].nom,bass.nom)
   const fichier = new File([Buffer.from(midi,'base64')],'[Riffs] Test Import.mid')
   await assert.rejects(ajouter([fichier],[]), /application de bureau/)
 
@@ -68,4 +80,9 @@ test('Le navigateur reste en lecture seule et Tauri reçoit le MIDI à enregistr
   assert.equal(mac.dansProjet,true)
   assert.equal(mac.imports[0].nom,'Test Import')
   assert.equal(mac.imports[0].famille,'Riffs')
+  enregistres.push({...bass,nom:'New Title'})
+  const updated = await initialiser(grille)
+  assert.equal(updated.etudes[0].nom,'New Title')
+  assert.equal(updated.etudes[0].midi,midi)
+  assert.equal(updated.imports.length,1)
 })

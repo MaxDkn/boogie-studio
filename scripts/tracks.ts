@@ -28,7 +28,14 @@ export function readTracks(racine: string): Fiche[] {
       const infos = lire('metadata.json')
       if (!infos) continue
       const { id, nom, origine } = JSON.parse(infos.toString('utf8'))
-      if (origine === 'catalogue') continue
+      if (origine === 'catalogue') {
+        if (id === 'studio-basse' && famille === 'Basses' && typeof nom === 'string' && nom.trim()) {
+          if (ids.has(id)) throw Error('Basse intégrée en double dans ' + dir)
+          ids.add(id)
+          contenu.push({id,nom,origine,famille,midi:''})
+        }
+        continue
+      }
       const son = lire('track.mid')
       const xml = lire('score.musicxml')?.toString('utf8')
       if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || ids.has(id)

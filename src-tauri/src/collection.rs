@@ -161,6 +161,9 @@ fn read_track(path: &Path, famille: &str, legacy: bool) -> Resultat<Fiche> {
     }
     let mut f: Fiche = serde_json::from_slice(&fs::read(meta).map_err(erreur)?).map_err(erreur)?;
     f.famille = famille.into();
+    if f.origine == "catalogue" && f.id == "studio-basse" {
+        return Ok(f); // La grille fournit les notes de la basse intégrée.
+    }
     f.midi = STANDARD.encode(fs::read(midi).map_err(erreur)?);
     f.xml = if xml.exists() {
         fs::read_to_string(xml).map_err(erreur)?
@@ -324,6 +327,91 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
     Ok(())
 }
 
+// Seul le titre change. Déplacer le dossier préserve les originaux et les
+// éventuels fichiers ajoutés manuellement à côté du MIDI.
+fn rename_on_disk(root: &Path, id: &str, previous: &str, title: &str) -> Resultat<()> {
+    use std::io::Write;
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > 255 || title.chars().any(char::is_control) {
+        return Err("Titre invalide.".into());
+    }
+    init(root)?;
+    let mut found = None;
+    for (family, folder) in FOLDERS {
+        for entry in fs::read_dir(root.join(folder)).map_err(erreur)? {
+            let path = entry.map_err(erreur)?.path();
+            let metadata = path.join("metadata.json");
+            if path.is_symlink() || !path.is_dir() || metadata.is_symlink() || !metadata.is_file() {
+                continue;
+            }
+            let mut data: serde_json::Value =
+                serde_json::from_slice(&fs::read(&metadata).map_err(erreur)?).map_err(erreur)?;
+            if data["id"] != id {
+                if data["nom"]
+                    .as_str()
+                    .is_some_and(|n| n.trim().to_lowercase() == title.to_lowercase())
+                {
+                    return Err("Un morceau porte déjà ce titre.".into());
+                }
+                continue;
+            }
+            let mut track: Fiche = serde_json::from_value(data.clone()).map_err(erreur)?;
+            track.famille = family.into();
+            if found.is_some() || track.nom != previous || dossier(root, &track)? != path {
+                return Err("La bibliothèque a changé. Recharge-la avant de renommer.".into());
+            }
+            track.nom = title.into();
+            data["nom"] = title.into();
+            let target = dossier(root, &track)?;
+            found = Some((
+                path,
+                target,
+                serde_json::to_vec_pretty(&data).map_err(erreur)?,
+            ));
+        }
+    }
+    let (source, target, mut data) = found.ok_or("Morceau introuvable dans tracks/.")?;
+    if source != target && (target.try_exists().map_err(erreur)? || target.is_symlink()) {
+        return Err("Le dossier de destination existe déjà.".into());
+    }
+    data.push(b'\n');
+    let tmp = root.join(format!(".rename-{}-{}", std::process::id(), id));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(erreur)?;
+    let result = (|| -> Resultat<()> {
+        file.write_all(&data).map_err(erreur)?;
+        drop(file);
+        if source != target {
+            fs::rename(&source, &target).map_err(erreur)?;
+        }
+        if let Err(e) = fs::rename(&tmp, target.join("metadata.json")) {
+            if source != target {
+                fs::rename(&target, &source).map_err(erreur)?;
+            }
+            return Err(erreur(e));
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+
+#[tauri::command]
+pub fn rename_track(
+    app: tauri::AppHandle,
+    id: String,
+    previous: String,
+    title: String,
+) -> Resultat<()> {
+    let _acces = ACCES.lock().map_err(erreur)?;
+    rename_on_disk(&tracks(&app)?, &id, &previous, &title)
+}
+
 #[tauri::command]
 pub fn lire_collection(app: tauri::AppHandle) -> Resultat<(Vec<Fiche>, Vec<String>, bool)> {
     let _acces = ACCES.lock().map_err(erreur)?;
@@ -442,5 +530,58 @@ fn migrate_project_imports_without_overwriting_edits() {
     assert!(!dest.exists());
     assert!(root.join("bass/roll-in-c--abc/track.mid").exists());
     assert_eq!(lire(&root).unwrap().0.len(), 1);
+    fs::remove_dir_all(tmp).unwrap();
+}
+
+#[test]
+fn rename_preserves_files_and_rejects_conflicts() {
+    let tmp = std::env::temp_dir().join(format!("boogie-rename-{}", std::process::id()));
+    let root = tmp.join("tracks");
+    let track = Fiche {
+        id: "abc".into(),
+        nom: "Blue".into(),
+        famille: "Riffs".into(),
+        origine: "paire".into(),
+        midi: STANDARD.encode(b"MThd-test"),
+        xml: "<score-partwise/>".into(),
+    };
+    ecrire(&root, &[track.clone()]).unwrap();
+    let bass = root.join("bass/shuffle-en-do--studio-basse");
+    fs::create_dir(&bass).unwrap();
+    fs::write(
+        bass.join("metadata.json"),
+        r#"{"id":"studio-basse","nom":"Shuffle en do","famille":"Basses","origine":"catalogue"}"#,
+    )
+    .unwrap();
+    let before = dossier(&root, &track).unwrap();
+    fs::write(before.join("notes.txt"), b"extra").unwrap();
+    for invalid in ["  ", "shuffle EN DO", "bad\nname"] {
+        assert!(rename_on_disk(&root, "abc", "Blue", invalid).is_err());
+    }
+    let after = root.join("riffs/slow-roll--abc");
+    fs::create_dir(&after).unwrap();
+    assert!(rename_on_disk(&root, "abc", "Blue", "Slow Roll").is_err());
+    fs::remove_dir(&after).unwrap();
+    assert!(rename_on_disk(&root, "abc", "Outdated", "Slow Roll").is_err());
+    rename_on_disk(&root, "abc", "Blue", "Slow Roll").unwrap();
+    assert!(!before.exists());
+    assert_eq!(fs::read(after.join("notes.txt")).unwrap(), b"extra");
+    rename_on_disk(&root, "abc", "Slow Roll", "Slow Roll!").unwrap();
+    rename_on_disk(&root, "studio-basse", "Shuffle en do", "Bass in C").unwrap();
+    assert!(!bass.exists());
+    assert!(root
+        .join("bass/bass-in-c--studio-basse/metadata.json")
+        .is_file());
+    let (tracks, errors) = lire(&root).unwrap();
+    assert!(errors.is_empty());
+    assert_eq!(tracks.len(), 2);
+    let renamed = tracks.iter().find(|f| f.id == "abc").unwrap();
+    assert_eq!(renamed.nom, "Slow Roll!");
+    assert_eq!(renamed.midi, track.midi);
+    assert_eq!(renamed.xml, track.xml);
+    assert_eq!(
+        tracks.iter().find(|f| f.id == "studio-basse").unwrap().nom,
+        "Bass in C"
+    );
     fs::remove_dir_all(tmp).unwrap();
 }

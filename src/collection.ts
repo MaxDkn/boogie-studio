@@ -55,8 +55,16 @@ export async function initialiser(grille:string[]) {
     avertissements.push(...alertes)
   } catch (e) { avertissements.push(String(e)) }
 
-  // La grille versionnée reste la référence, même si une ancienne basse est encore en cache.
-  const etudes = catalogue(grille).map(e => reconstruire(convertir(e,'studio-basse','catalogue')))
+  let shared:Fiche[] = []
+  if (!dansProjet) {
+    try { shared = (await import('virtual:tracks')).default }
+    catch { avertissements.push('Catalogue du projet indisponible.') }
+  }
+
+  // Le dossier de la basse fournit le titre, la grille fournit les notes.
+  const bass = [...sauvegardes,...shared].find(f=>f.id==='studio-basse' && f.origine==='catalogue')
+  const etudes = catalogue(grille).map(e => reconstruire(
+    convertir({...e,nom:bass?.nom ?? e.nom},'studio-basse','catalogue')))
   const imports:Morceau[] = []
   const titres = new Set(etudes.map(m=>normaliser(m.nom)))
   function charger(f:Fiche, destination:Morceau[]) {
@@ -68,12 +76,7 @@ export async function initialiser(grille:string[]) {
     } catch { avertissements.push(f.nom+' — MIDI illisible.') }
   }
   for (const f of sauvegardes) charger(f,imports)
-  if (!dansProjet) {
-    try {
-      const {default:partages} = await import('virtual:tracks')
-      for (const f of partages) charger(f,etudes)
-    } catch { avertissements.push('Catalogue du projet indisponible.') }
-  }
+  for (const f of shared) charger(f,etudes)
 
   return {etudes, imports, dansProjet, alerte:avertissements.join(' · ')}
 }

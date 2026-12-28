@@ -17,6 +17,7 @@ fn main() {
             collection::link_project,
             collection::lire_collection,
             collection::classer,
+            collection::rename_track,
             collection::montrer_dossier,
             grille_blues,
             piano::ecouter_midi,
