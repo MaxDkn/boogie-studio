@@ -7,7 +7,9 @@ import { lire, sauver } from './stockage'
 
 import { normaliser, identifier, indication, reunir, estimer } from './classement'
 export { normaliser } from './classement'
-const id = () => crypto.randomUUID()
+// Certaines WebViews locales ne proposent pas randomUUID.
+const id = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  n => n.toString(16).padStart(2,'0')).join('')
 const octets = (s:string) => Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 export function reconstruire(f:Fiche): Morceau {
   return {...ouvrirMidi(f.nom,octets(f.midi),f.origine==='catalogue'||f.origine==='json'),...f}
@@ -45,19 +47,17 @@ function ancien(texte: string): Fiche[] {
 export async function initialiser(grille:string[]) {
   const avertissements:string[] = []
   let sauvegardes:Fiche[] = []
-  let accessible = true
   let dansProjet = false
   try {
     const [fiches, alertes, projet] = await lire()
     sauvegardes=fiches
     dansProjet=projet
     avertissements.push(...alertes)
-  } catch (e) { accessible=false; avertissements.push(String(e)) }
+  } catch (e) { avertissements.push(String(e)) }
 
   // La grille versionnée reste la référence, même si une ancienne basse est encore en cache.
   const etudes = catalogue(grille).map(e => reconstruire(convertir(e,'studio-basse','catalogue')))
   const imports:Morceau[] = []
-  const ajouts:Fiche[] = []
   const titres = new Set(etudes.map(m=>normaliser(m.nom)))
   function charger(f:Fiche, destination:Morceau[]) {
     const titre = normaliser(f.nom)
@@ -67,30 +67,15 @@ export async function initialiser(grille:string[]) {
       titres.add(titre)
     } catch { avertissements.push(f.nom+' — MIDI illisible.') }
   }
-  // Les imports personnels priment en cas d’homonymie. Le catalogue livré
-  // avec le site est en lecture seule et ne reste pas en cache dans IndexedDB.
   for (const f of sauvegardes) charger(f,imports)
   if (!dansProjet) {
     try {
-      const {default:partages} = await import('virtual:morceaux')
+      const {default:partages} = await import('virtual:tracks')
       for (const f of partages) charger(f,etudes)
     } catch { avertissements.push('Catalogue du projet indisponible.') }
   }
 
-  try {
-    const texte=!dansProjet && localStorage.getItem('boogie.morceaux')
-    if (texte) {
-      for (const f of ancien(texte)) if (!titres.has(normaliser(f.nom))) {
-        imports.push(reconstruire(f))
-        ajouts.push(f)
-        titres.add(normaliser(f.nom))
-      }
-    }
-  } catch { avertissements.push('Certaines données de l’ancienne bibliothèque sont illisibles.') }
-  if (accessible) {
-    try { await sauver(ajouts) } catch (e) { avertissements.push(String(e)) }
-  }
-  return {etudes, imports, alerte:avertissements.join(' · ')}
+  return {etudes, imports, dansProjet, alerte:avertissements.join(' · ')}
 }
 
 export async function ajouter(fichiers: File[], existants: Morceau[], partages: Morceau[] = []) {

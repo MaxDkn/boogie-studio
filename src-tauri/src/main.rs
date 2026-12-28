@@ -14,6 +14,7 @@ fn main() {
         .manage(piano::Entrees::default())
         .invoke_handler(tauri::generate_handler![
             export::exporter_pdf,
+            collection::link_project,
             collection::lire_collection,
             collection::classer,
             collection::montrer_dossier,

@@ -54,15 +54,15 @@ function Progression({ morceau, joue, avancer, lire, alerter }: {
 }
 
 type Props = {
-  alerte:string, etudes: Morceau[], imports: Morceau[], enregistrer: (p: Morceau[]) => void
+  dansProjet:boolean, alerte:string, etudes: Morceau[], imports: Morceau[], enregistrer: (p: Morceau[]) => void
   ouverte: boolean, travailler: (m: Morceau) => void
 }
-const groupes = ['Tous les morceaux', 'Favoris', 'Mes imports', ...familles]
+const groupes = ['Tous les morceaux', 'Favoris', 'Mes imports']
 function lireFavoris(): string[] {
   try { return JSON.parse(localStorage.getItem('boogie.favoris') || '[]') } catch { return [] }
 }
 
-export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouverte, travailler }: Props) {
+export default function Bibliotheque({ dansProjet, alerte, etudes, imports, enregistrer, ouverte, travailler }: Props) {
   const [menu, ouvrirMenu] = useState<{m:Morceau,x:number,y:number} | null>(null)
   const panneau = useRef<HTMLDivElement>(null)
   const [exportation, enCours] = useState(false)
@@ -165,7 +165,7 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
   }
 
   async function importer(fichiers: File[]) {
-    if (!fichiers.length || chargement) return
+    if (!dansProjet || !fichiers.length || chargement) return
     charger(true)
     alerter('')
     try {
@@ -175,6 +175,7 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
       filtrer('Mes imports')
       rechercher('')
       choisir(nouveaux[0])
+      informer(nouveaux.length === 1 ? 'Morceau enregistré dans tracks/' : nouveaux.length+' morceaux enregistrés dans tracks/')
       fenetre.current?.close()
     } catch (e) {
       alerter(e instanceof Error ? e.message : String(e))
@@ -196,6 +197,12 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
     finally { charger(false) }
   }
 
+  async function linkProject() {
+    try {
+      if (await invoke<boolean>('link_project')) window.location.reload()
+    } catch (e) { alerter(String(e)) }
+  }
+
   function categorie(f: string, i: number) {
     const Icone = [Library, Star, FolderOpen][i]
     return <Button key={f} variant="ghost" size="sm" aria-pressed={filtre === f} data-famille={f}
@@ -208,7 +215,7 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
   return <div className="bibliotheque" hidden={!ouverte}>
     <aside>
       <h2>Bibliothèque</h2>
-      <nav>{groupes.slice(0, 3).map(categorie)}</nav>
+      <nav>{groupes.slice(0, dansProjet ? 3 : 2).map(categorie)}</nav>
       <h2>Familles</h2>
       <nav>{familles.map((f, i) => categorie(f, i + 3))}</nav>
     </aside>
@@ -217,13 +224,18 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
         <h1>{filtre}</h1>
         <SearchInput wrapperClassName="recherche" aria-label="Rechercher" placeholder="Rechercher" value={texte}
           onChange={e => { lire(null); rechercher(e.target.value) }} />
-        {isTauri() && <Button.Icon variant="ghost" aria-label="Afficher les fichiers" title="Afficher les fichiers"
-          onClick={() => void invoke('montrer_dossier').catch(e => alerter(String(e)))}><FolderOpen size={16}/></Button.Icon>}
-        <Button className="importer" disabled={chargement} onClick={() => {
-          lire(null); alerter(''); indiquerCopie('repos'); fenetre.current?.showModal()
-        }}>
-          <Upload size={16}/> Importer
-        </Button>
+        {isTauri() && !dansProjet && <Button onClick={linkProject}>
+          <FolderOpen size={16}/> Lier le projet
+        </Button>}
+        {dansProjet && <>
+          <Button.Icon variant="ghost" aria-label="Afficher les fichiers" title="Afficher les fichiers"
+            onClick={() => void invoke('montrer_dossier').catch(e => alerter(String(e)))}><FolderOpen size={16}/></Button.Icon>
+          <Button className="importer" disabled={chargement} onClick={() => {
+            lire(null); alerter(''); indiquerCopie('repos'); fenetre.current?.showModal()
+          }}>
+            <Upload size={16}/> Importer
+          </Button>
+        </>}
       </header>
       <div className="liste" ref={liste}>
         <Table glass>
@@ -282,7 +294,8 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
           </TableBody>
         </Table>
         {!visibles.length && <div className="vide">{texte ? 'Aucun résultat' : filtre === 'Favoris'
-          ? 'Clique sur le cœur à côté d’un titre pour le retrouver ici.' : 'Importe une partition MusicXML ou un fichier MIDI.'}</div>}
+          ? 'Fais un clic droit sur un morceau pour l’ajouter aux favoris.'
+          : dansProjet ? 'Importe une partition MusicXML ou un fichier MIDI.' : 'Aucun morceau dans cette famille.'}</div>}
       </div>
       {actif && <div className="lecteur" data-famille={actif.famille}>
         <Button.Icon variant="primary" className="disque" aria-label={lecture ? 'Arrêter la lecture' : 'Lire le morceau'} onClick={() => basculerLecture(actif)}>
@@ -320,10 +333,10 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
         <FileDown size={16}/>Exporter la partition en PDF
       </button>
     </div>}
-    <dialog ref={fenetre} aria-labelledby="titre-import" onClose={() => alerter('')}>
+    {dansProjet && <dialog ref={fenetre} aria-labelledby="titre-import" onClose={() => alerter('')}>
       <Button.Icon variant="ghost" className="fermer" aria-label="Fermer" onClick={() => fenetre.current?.close()}><X size={16}/></Button.Icon>
       <h1 id="titre-import">Importer des morceaux</h1>
-      <p>Choisis un MIDI, une partition MusicXML ou les deux avec le même nom. Le classement est automatique.</p>
+      <p>Choisis un MIDI, une partition MusicXML ou les deux avec le même nom. Le morceau sera classé dans <code>tracks/</code> par famille.</p>
       {erreur && <p role="alert">{erreur}</p>}
       <Button variant="primary" fullWidth className="fichiers" loading={chargement} loadingText="Import en cours…"
         onClick={() => fichier.current?.click()}><Upload size={16}/>Choisir les fichiers</Button>
@@ -341,6 +354,6 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
       </section>
       <input hidden ref={fichier} type="file" multiple accept=".musicxml,.xml,.mxl,.mid,.midi,audio/midi,audio/x-midi,.json,application/json"
         onChange={e => { void importer(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-    </dialog>
+    </dialog>}
   </div>
 }

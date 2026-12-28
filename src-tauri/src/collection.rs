@@ -8,13 +8,13 @@ use std::{
 };
 use tauri::Manager;
 
-const FAMILLES: [&str; 6] = [
-    "Basses",
-    "Accords",
-    "Riffs",
-    "Licks",
-    "Turnarounds",
-    "Mixtes",
+const FOLDERS: [(&str, &str); 6] = [
+    ("Basses", "bass"),
+    ("Accords", "chords"),
+    ("Riffs", "riffs"),
+    ("Licks", "licks"),
+    ("Turnarounds", "turnarounds"),
+    ("Mixtes", "mixed"),
 ];
 static ACCES: Mutex<()> = Mutex::new(());
 type Resultat<T> = Result<T, String>;
@@ -38,48 +38,80 @@ pub struct Fiche {
 // sur ce Mac peut retrouver le même dépôt sans embarquer son chemin absolu.
 fn projet(config: &Path, actif: Option<&Path>) -> Resultat<Option<PathBuf>> {
     let fichier = config.join("projet.json");
-    if let Some(racine) = actif {
-        let valeur = serde_json::to_vec(racine).map_err(erreur)?;
-        if fs::read(&fichier).ok().as_ref() != Some(&valeur) {
-            fs::create_dir_all(config).map_err(erreur)?;
-            if fichier.is_symlink() {
-                return Err("Chemin de projet invalide.".into());
-            }
-            fs::write(fichier, valeur).map_err(erreur)?;
+    if fichier.is_symlink() {
+        return Err("Chemin de projet invalide.".into());
+    }
+    let racine = match actif {
+        Some(dir) => dir.to_path_buf(),
+        None if fichier.exists() => {
+            serde_json::from_slice(&fs::read(&fichier).map_err(erreur)?).map_err(erreur)?
         }
-        return Ok(Some(racine.join("Morceaux")));
-    }
-    if !fichier.exists() {
-        return Ok(None);
-    }
-    let racine: PathBuf =
-        serde_json::from_slice(&fs::read(fichier).map_err(erreur)?).map_err(erreur)?;
+        None => return Ok(None),
+    };
     if !racine.is_absolute()
         || !racine.join("src-tauri/tauri.conf.json").is_file()
         || !racine.join("grille.json").is_file()
     {
-        return Err("Dépôt introuvable. Relance npm run tauri dev depuis le projet.".into());
+        return Err(
+            "Choisis le dossier boogie-studio qui contient grille.json et src-tauri.".into(),
+        );
     }
-    Ok(Some(racine.join("Morceaux")))
+    let tracks = racine.join("tracks");
+    init(&tracks)?;
+    if actif.is_some() {
+        let valeur = serde_json::to_vec(&racine).map_err(erreur)?;
+        if fs::read(&fichier).ok().as_ref() != Some(&valeur) {
+            fs::create_dir_all(config).map_err(erreur)?;
+            fs::write(fichier, valeur).map_err(erreur)?;
+        }
+    }
+    Ok(Some(tracks))
 }
 
-fn racine(app: &tauri::AppHandle) -> Resultat<(PathBuf, bool)> {
+fn racine(app: &tauri::AppHandle) -> Resultat<Option<PathBuf>> {
     #[cfg(debug_assertions)]
     let actif = Path::new(env!("CARGO_MANIFEST_DIR")).parent();
     #[cfg(not(debug_assertions))]
     let actif = None;
-    let config = app.path().app_config_dir().map_err(erreur)?;
-    match projet(&config, actif)? {
-        Some(dir) => Ok((dir, true)),
-        None => Ok((
-            app.path().app_data_dir().map_err(erreur)?.join("Morceaux"),
-            false,
-        )),
+    projet(&app.path().app_config_dir().map_err(erreur)?, actif)
+}
+
+fn tracks(app: &tauri::AppHandle) -> Resultat<PathBuf> {
+    racine(app)?.ok_or_else(|| "Relie d’abord l’application au projet boogie-studio.".into())
+}
+
+#[tauri::command]
+pub fn link_project(app: tauri::AppHandle) -> Resultat<bool> {
+    #[cfg(target_os = "macos")]
+    {
+        let selection = std::process::Command::new("/usr/bin/osascript")
+            .args(["-e", r#"POSIX path of (choose folder with prompt "Sélectionne le dossier boogie-studio")"#])
+            .output().map_err(erreur)?;
+        if !selection.status.success() {
+            if String::from_utf8_lossy(&selection.stderr).contains("-128") {
+                return Ok(false);
+            }
+            return Err("Impossible d’ouvrir le sélecteur de dossiers.".into());
+        }
+        let chemin = String::from_utf8(selection.stdout).map_err(erreur)?;
+        let _acces = ACCES.lock().map_err(erreur)?;
+        projet(
+            &app.path().app_config_dir().map_err(erreur)?,
+            Some(Path::new(chemin.trim_end())),
+        )?;
+        Ok(true)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        Err("Lance npm run tauri dev depuis le projet pour le relier.".into())
     }
 }
 
 fn init(root: &Path) -> Resultat<()> {
-    for rep in std::iter::once(root.to_path_buf()).chain(FAMILLES.iter().map(|f| root.join(f))) {
+    for rep in
+        std::iter::once(root.to_path_buf()).chain(FOLDERS.iter().map(|(_, dir)| root.join(dir)))
+    {
         if rep.is_symlink() {
             return Err("Dossier de bibliothèque invalide.".into());
         }
@@ -89,82 +121,100 @@ fn init(root: &Path) -> Resultat<()> {
 }
 
 fn dossier(root: &Path, f: &Fiche) -> Resultat<PathBuf> {
-    if !FAMILLES.contains(&f.famille.as_str())
-        || f.id.is_empty()
+    let (_, folder) = FOLDERS
+        .iter()
+        .find(|(nom, _)| *nom == f.famille)
+        .ok_or("Famille incorrecte.")?;
+    if f.id.is_empty()
         || f.id.len() > 64
         || !f.id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
         || f.nom.trim().is_empty()
     {
-        return Err("Identifiant ou famille incorrecte.".into());
+        return Err("Identifiant ou titre incorrect.".into());
     }
-    let titre: String = f
+    let slug = f
         .nom
-        .chars()
-        .take(40)
-        .map(|c| {
-            if c.is_alphanumeric() || c == ' ' || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+        .to_ascii_lowercase();
+    let slug = if slug.is_empty() {
+        "track"
+    } else {
+        &slug[..slug.len().min(48)]
+    };
     Ok(root
-        .join(&f.famille)
-        .join(format!("{}--{}", titre.trim(), f.id)))
+        .join(folder)
+        .join(format!("{}--{}", slug, f.id.to_ascii_lowercase())))
+}
+
+fn read_track(path: &Path, famille: &str, legacy: bool) -> Resultat<Fiche> {
+    let (meta, midi, xml) = if legacy {
+        ("infos.json", "interpretation.mid", "partition.musicxml")
+    } else {
+        ("metadata.json", "track.mid", "score.musicxml")
+    };
+    let (meta, midi, xml) = (path.join(meta), path.join(midi), path.join(xml));
+    if [&meta, &midi, &xml].iter().any(|p| p.is_symlink()) {
+        return Err("Lien ignoré".into());
+    }
+    let mut f: Fiche = serde_json::from_slice(&fs::read(meta).map_err(erreur)?).map_err(erreur)?;
+    f.famille = famille.into();
+    f.midi = STANDARD.encode(fs::read(midi).map_err(erreur)?);
+    f.xml = if xml.exists() {
+        fs::read_to_string(xml).map_err(erreur)?
+    } else {
+        String::new()
+    };
+    Ok(f)
 }
 
 fn lire(root: &Path) -> Resultat<(Vec<Fiche>, Vec<String>)> {
     init(root)?;
     let mut morceaux = Vec::new();
     let mut alertes = Vec::new();
-    for famille in FAMILLES {
-        for entree in fs::read_dir(root.join(famille)).map_err(erreur)? {
+    let mut ids = HashSet::new();
+    for (famille, folder) in FOLDERS {
+        for entree in fs::read_dir(root.join(folder)).map_err(erreur)? {
             let path = entree.map_err(erreur)?.path();
-            if path.is_symlink() || !path.is_dir() || !path.join("infos.json").exists() {
+            if path.is_symlink() || !path.is_dir() || !path.join("metadata.json").exists() {
                 continue;
             }
-            let charger = || -> Resultat<Fiche> {
-                let info = path.join("infos.json");
-                let son = path.join("interpretation.mid");
-                let partition = path.join("partition.musicxml");
-                if [&info, &son, &partition].iter().any(|p| p.is_symlink()) {
-                    return Err("Lien ignoré".into());
+            match read_track(&path, famille, false) {
+                Ok(f) if dossier(root, &f).as_ref() == Ok(&path) && ids.insert(f.id.clone()) => {
+                    morceaux.push(f)
                 }
-                let mut f: Fiche =
-                    serde_json::from_slice(&fs::read(info).map_err(erreur)?).map_err(erreur)?;
-                f.famille = famille.into();
-                if dossier(root, &f)? != path {
-                    return Err("Dossier renommé".into());
-                }
-                f.midi = STANDARD.encode(fs::read(son).map_err(erreur)?);
-                if partition.exists() {
-                    f.xml = fs::read_to_string(partition).map_err(erreur)?;
-                }
-                Ok(f)
-            };
-            match charger() {
-                Ok(f)
-                    if f.origine == "catalogue"
-                        && f.id
-                            .strip_prefix("studio-")
-                            .is_some_and(|id| id.parse::<usize>().is_ok()) =>
-                {
-                    // Conserver les anciens fichiers hors des familles, même si on les a modifiés.
-                    let archive = root.join(".catalogue-v13");
-                    let dest = archive.join(path.file_name().unwrap());
-                    if archive.is_symlink()
-                        || dest.exists()
-                        || dest.is_symlink()
-                        || fs::create_dir_all(&archive)
-                            .and_then(|_| fs::rename(&path, &dest))
-                            .is_err()
-                    {
-                        alertes.push(format!("Impossible d’archiver {}", f.nom));
-                    }
-                }
-                Ok(f) => morceaux.push(f),
+                Ok(_) => alertes.push(format!("Dossier renommé ou en double — {}", path.display())),
                 Err(e) => alertes.push(format!("{} — {}", path.display(), e)),
+            }
+        }
+    }
+    // Ne reprendre que les anciens imports de ce dépôt, sans toucher aux originaux.
+    let old = root.with_file_name("Morceaux");
+    if old.is_dir() && !old.is_symlink() {
+        let mut lot = Vec::new();
+        for (famille, _) in FOLDERS {
+            let dir = old.join(famille);
+            if dir.is_symlink() || !dir.is_dir() {
+                continue;
+            }
+            for entree in fs::read_dir(dir).map_err(erreur)? {
+                let path = entree.map_err(erreur)?.path();
+                if path.is_symlink() || !path.is_dir() || !path.join("infos.json").exists() {
+                    continue;
+                }
+                match read_track(&path, famille, true) {
+                    Ok(f) if f.origine != "catalogue" && ids.insert(f.id.clone()) => lot.push(f),
+                    Ok(_) => (),
+                    Err(e) => alertes.push(format!("{} — {}", path.display(), e)),
+                }
+            }
+        }
+        if !lot.is_empty() {
+            match ecrire(root, &lot) {
+                Ok(()) => morceaux.extend(lot),
+                Err(e) => alertes.push(format!("Migration impossible — {}", e)),
             }
         }
     }
@@ -192,13 +242,13 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
                 return Err("Doublon dans le lot.".into());
             }
             let mut ancienne = None;
-            for famille in FAMILLES {
+            for (_, famille) in FOLDERS {
                 let path = root.join(famille).join(cible.file_name().unwrap());
                 if path.is_symlink() {
                     return Err("Lien ignoré.".into());
                 }
                 if path.exists() {
-                    if ancienne.is_some() || !path.join("infos.json").is_file() {
+                    if ancienne.is_some() || !path.join("metadata.json").is_file() {
                         return Err("Dossier déjà utilisé.".into());
                     }
                     for entry in fs::read_dir(&path).map_err(erreur)? {
@@ -207,10 +257,7 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
                             || !matches!(
                                 item.file_name().to_str(),
                                 Some(
-                                    "infos.json"
-                                        | "partition.musicxml"
-                                        | "interpretation.mid"
-                                        | ".DS_Store"
+                                    "metadata.json" | "score.musicxml" | "track.mid" | ".DS_Store"
                                 )
                             )
                         {
@@ -232,15 +279,15 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
             if !midi.starts_with(b"MThd") {
                 return Err("MIDI invalide.".into());
             }
-            fs::write(dir.join("interpretation.mid"), midi).map_err(erreur)?;
+            fs::write(dir.join("track.mid"), midi).map_err(erreur)?;
             if !f.xml.is_empty() {
-                fs::write(dir.join("partition.musicxml"), &f.xml).map_err(erreur)?;
+                fs::write(dir.join("score.musicxml"), &f.xml).map_err(erreur)?;
             }
             let mut info = f.clone();
             info.midi.clear();
             info.xml.clear();
             fs::write(
-                dir.join("infos.json"),
+                dir.join("metadata.json"),
                 serde_json::to_vec_pretty(&info).map_err(erreur)?,
             )
             .map_err(erreur)?;
@@ -280,20 +327,22 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
 #[tauri::command]
 pub fn lire_collection(app: tauri::AppHandle) -> Resultat<(Vec<Fiche>, Vec<String>, bool)> {
     let _acces = ACCES.lock().map_err(erreur)?;
-    let (dir, dans_projet) = racine(&app)?;
+    let Some(dir) = racine(&app)? else {
+        return Ok((vec![], vec![], false));
+    };
     let (morceaux, alertes) = lire(&dir)?;
-    Ok((morceaux, alertes, dans_projet))
+    Ok((morceaux, alertes, true))
 }
 
 #[tauri::command]
 pub fn classer(app: tauri::AppHandle, fiches: Vec<Fiche>) -> Resultat<()> {
     let _acces = ACCES.lock().map_err(erreur)?;
-    ecrire(&racine(&app)?.0, &fiches)
+    ecrire(&tracks(&app)?, &fiches)
 }
 
 #[tauri::command]
 pub fn montrer_dossier(app: tauri::AppHandle) -> Resultat<()> {
-    let (root, _) = racine(&app)?;
+    let root = tracks(&app)?;
     init(&root)?;
     let programme = if cfg!(target_os = "macos") {
         "open"
@@ -311,8 +360,8 @@ pub fn montrer_dossier(app: tauri::AppHandle) -> Resultat<()> {
 
 #[test]
 fn classe_et_recharge_sans_perdre_le_midi() {
-    let root = std::env::temp_dir().join(format!("boogie-test-{}", std::process::id()));
-    fs::create_dir(&root).unwrap();
+    let tmp = std::env::temp_dir().join(format!("boogie-test-{}", std::process::id()));
+    let root = tmp.join("tracks");
     let mut fiche = Fiche {
         id: "abc".into(),
         nom: "Étude / 1".into(),
@@ -323,12 +372,9 @@ fn classe_et_recharge_sans_perdre_le_midi() {
     };
     ecrire(&root, &[fiche.clone()]).unwrap();
     let avant = dossier(&root, &fiche).unwrap();
+    assert_eq!(fs::read(avant.join("track.mid")).unwrap(), b"MThd-test");
     assert_eq!(
-        fs::read(avant.join("interpretation.mid")).unwrap(),
-        b"MThd-test"
-    );
-    assert_eq!(
-        fs::read_to_string(avant.join("partition.musicxml")).unwrap(),
+        fs::read_to_string(avant.join("score.musicxml")).unwrap(),
         fiche.xml
     );
     fs::write(avant.join(".DS_Store"), b"finder").unwrap();
@@ -348,26 +394,11 @@ fn classe_et_recharge_sans_perdre_le_midi() {
     fiche.famille = "Mixtes".into();
     ecrire(&root, &[fiche.clone()]).unwrap();
     let mixte = dossier(&root, &fiche).unwrap();
-    assert!(mixte.starts_with(root.join("Mixtes")));
-    assert!(mixte.join("interpretation.mid").is_file());
-    assert!(mixte.join("partition.musicxml").is_file());
+    assert!(mixte.starts_with(root.join("mixed")));
+    assert!(mixte.join("track.mid").is_file());
+    assert!(mixte.join("score.musicxml").is_file());
     assert_eq!(lire(&root).unwrap().0.len(), 1);
-    let ancien = Fiche {
-        id: "studio-1".into(),
-        origine: "catalogue".into(),
-        ..fiche.clone()
-    };
-    ecrire(&root, &[ancien.clone()]).unwrap();
-    let (reste, alertes) = lire(&root).unwrap();
-    assert!(alertes.is_empty());
-    assert_eq!(reste.len(), 1);
-    assert_eq!(reste[0].id, fiche.id);
-    assert!(root
-        .join(".catalogue-v13")
-        .join(dossier(&root, &ancien).unwrap().file_name().unwrap())
-        .join("interpretation.mid")
-        .is_file());
-    fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(tmp).unwrap();
 }
 
 #[test]
@@ -379,10 +410,37 @@ fn partage_le_dossier_du_projet_avec_la_version_installee() {
     fs::create_dir_all(depot.join("src-tauri")).unwrap();
     fs::write(depot.join("src-tauri/tauri.conf.json"), "{}").unwrap();
     fs::write(depot.join("grille.json"), "[]").unwrap();
-    let attendu = Some(depot.join("Morceaux"));
+    let attendu = Some(depot.join("tracks"));
     assert_eq!(projet(&config, Some(&depot)).unwrap(), attendu);
     assert_eq!(projet(&config, None).unwrap(), attendu);
     fs::remove_dir_all(&depot).unwrap();
     assert!(projet(&config, None).is_err());
+    fs::remove_dir_all(tmp).unwrap();
+}
+
+#[test]
+fn migrate_project_imports_without_overwriting_edits() {
+    let tmp = std::env::temp_dir().join(format!("boogie-migration-{}", std::process::id()));
+    let old = tmp.join("Morceaux/Accords/Roll in C--abc");
+    fs::create_dir_all(&old).unwrap();
+    fs::write(
+        old.join("infos.json"),
+        r#"{"id":"abc","nom":"Roll in C","famille":"Accords","origine":"midi"}"#,
+    )
+    .unwrap();
+    fs::write(old.join("interpretation.mid"), b"MThd-test").unwrap();
+    let root = tmp.join("tracks");
+    let (mut fiches, alertes) = lire(&root).unwrap();
+    assert!(alertes.is_empty());
+    assert_eq!(fiches.len(), 1);
+    let dest = root.join("chords/roll-in-c--abc");
+    assert_eq!(fs::read(dest.join("track.mid")).unwrap(), b"MThd-test");
+    assert!(dest.join("metadata.json").exists());
+    assert!(old.join("interpretation.mid").exists());
+    fiches[0].famille = "Basses".into();
+    ecrire(&root, &fiches).unwrap();
+    assert!(!dest.exists());
+    assert!(root.join("bass/roll-in-c--abc/track.mid").exists());
+    assert_eq!(lire(&root).unwrap().0.len(), 1);
     fs::remove_dir_all(tmp).unwrap();
 }

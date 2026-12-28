@@ -23,7 +23,7 @@ npm run dev
 
 Pour la version Mac, installe aussi Rust et les outils de développement Xcode, puis lance `npm run tauri dev` à la place de `npm run dev`.
 
-Les imports de `npm run tauri dev` sont classés par famille dans `Morceaux/`. Pour partager un morceau, ajoute son dossier complet à Git. Le site se met à jour quand les fichiers arrivent sur `main`. Les imports effectués sur le site restent dans le navigateur.
+L’application de bureau classe les imports dans `tracks/` par famille. Pour publier un morceau sur le site, ajoute son dossier complet à Git et pousse sur `main`. La version web permet de consulter et travailler les morceaux publiés.
 
 Avant d’ouvrir une pull request vers `main`, vérifie tes modifications.
 

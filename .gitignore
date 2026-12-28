@@ -22,5 +22,5 @@ src-tauri/gen/
 out.txt
 
 # Dossiers de travail internes à la bibliothèque
-/Morceaux/.import-*/
-/Morceaux/.catalogue-*/
+/tracks/.import-*/
+/Morceaux/

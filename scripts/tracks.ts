@@ -1,15 +1,19 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { familles } from '../src/apercu.ts'
+import type { Famille } from '../src/apercu.ts'
 import type { Fiche } from '../src/jeu.ts'
 
+const folders: Record<Famille,string> = {
+  Basses:'bass', Accords:'chords', Riffs:'riffs', Licks:'licks', Turnarounds:'turnarounds', Mixtes:'mixed',
+}
+
 // Ne distribuer que les trois fichiers du format Tauri, jamais le dossier entier.
-export function lireProjet(racine: string): Fiche[] {
+export function readTracks(racine: string): Fiche[] {
   const contenu: Fiche[] = []
   const ids = new Set<string>()
   if (!lstatSync(racine, { throwIfNoEntry:false })?.isDirectory()) return contenu
-  for (const famille of familles) {
-    const dossier = join(racine, famille)
+  for (const famille of Object.keys(folders) as Famille[]) {
+    const dossier = join(racine, folders[famille])
     if (!lstatSync(dossier, { throwIfNoEntry:false })?.isDirectory()) continue
     for (const entree of readdirSync(dossier, { withFileTypes:true })) {
       if (!entree.isDirectory() || entree.name.startsWith('.')) continue
@@ -21,12 +25,12 @@ export function lireProjet(racine: string): Fiche[] {
         if (!stat.isFile()) throw Error('Fichier attendu dans ' + chemin)
         return readFileSync(chemin)
       }
-      const infos = lire('infos.json')
+      const infos = lire('metadata.json')
       if (!infos) continue
       const { id, nom, origine } = JSON.parse(infos.toString('utf8'))
       if (origine === 'catalogue') continue
-      const son = lire('interpretation.mid')
-      const xml = lire('partition.musicxml')?.toString('utf8')
+      const son = lire('track.mid')
+      const xml = lire('score.musicxml')?.toString('utf8')
       if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || ids.has(id)
           || typeof nom !== 'string' || !nom.trim() || !['midi','xml','paire','json'].includes(origine)
           || son?.toString('ascii',0,4) !== 'MThd' || (origine !== 'midi' && !xml)) {

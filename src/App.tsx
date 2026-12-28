@@ -17,12 +17,12 @@ type Etat = {
 }
 const debut: Etat = { mode: 'repos', position: 0, jouees: [] }
 
-type Props = {etudes:Morceau[], imports:Morceau[], alerte:string}
-export default function App({ etudes, imports: initiaux, alerte }: Props) {
+type Props = {etudes:Morceau[], imports:Morceau[], dansProjet:boolean, alerte:string}
+export default function App({ etudes, imports: initiaux, dansProjet, alerte }: Props) {
   const [imports, enregistrer] = useState(initiaux)
   const [selection, choisir] = useState<Morceau | null>(null)
   return <>
-    <Bibliotheque alerte={alerte} etudes={etudes} imports={imports} enregistrer={enregistrer}
+    <Bibliotheque dansProjet={dansProjet} alerte={alerte} etudes={etudes} imports={imports} enregistrer={enregistrer}
       ouverte={!selection} travailler={choisir} />
     {selection && <Atelier morceau={selection} revenir={() => choisir(null)} />}
   </>

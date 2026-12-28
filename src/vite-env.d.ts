@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-declare module 'virtual:morceaux' {
-  const morceaux: import('./jeu').Fiche[]
-  export default morceaux
+declare module 'virtual:tracks' {
+  const tracks: import('./jeu').Fiche[]
+  export default tracks
 }
