@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { type Morceau, type Note } from './jeu'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { formatEcran, formatStandard, type Morceau, type Note } from './jeu'
 import { connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
 import { PartitionMidi } from './Partition'
@@ -26,6 +26,31 @@ export default function App({ etudes, imports: initiaux, alerte }: Props) {
       ouverte={!selection} travailler={choisir} />
     {selection && <Atelier morceau={selection} revenir={() => choisir(null)} />}
   </>
+}
+
+function Partition({morceau, position, deplacer, apprendre}: {
+  morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean
+}) {
+  const cadre = useRef<HTMLDivElement>(null)
+  const [format, ajuster] = useState(formatStandard)
+  useLayoutEffect(() => {
+    const element = cadre.current!
+    function mesurer() {
+      if (!element.clientWidth || !element.clientHeight) return
+      const suivant = formatEcran(element.clientWidth, element.clientHeight)
+      ajuster(f => f.colonnes === suivant.colonnes && f.lignes === suivant.lignes ? f : suivant)
+    }
+    mesurer()
+    const observer = new ResizeObserver(mesurer)
+    observer.observe(element)
+    return () => observer.disconnect()
+  },[])
+  const props = {morceau,position,deplacer,format}
+  return <div ref={cadre} className="feuille">
+    {morceau.xml
+      ? <PartitionXml {...props} apprendre={apprendre} />
+      : <PartitionMidi {...props} />}
+  </div>
 }
 
 function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }) {
@@ -97,9 +122,7 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
           value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
         <span>{mesure + 1} / {mesures.length}</span>
       </header>
-      {morceau.xml
-        ? <PartitionXml morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} />
-        : <PartitionMidi morceau={morceau} position={position} deplacer={deplacer} />}
+      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} />
       <footer>
         <div className="commandes">
           <Button variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={() => { alerter(''); modifier(lecture ? debut : { ...debut, position, mode: 'ecoute' }) }}>

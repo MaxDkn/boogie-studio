@@ -10,14 +10,13 @@ function base() {
   })
 }
 
-export async function lire(): Promise<[Fiche[],string[]]> {
+export async function lire(): Promise<[Fiche[],string[],boolean]> {
   if (isTauri()) return invoke('lire_collection')
   const db = await base()
   try {
-    return await new Promise<[Fiche[],string[]]>((ok,echec) => {
+    return await new Promise<[Fiche[],string[],boolean]>((ok,echec) => {
       const r = db.transaction('morceaux').objectStore('morceaux').getAll()
-      r.onsuccess = () => ok([r.result.filter((f:Fiche) =>
-        f.origine !== 'catalogue' || f.id === 'studio-basse'),[]])
+      r.onsuccess = () => ok([r.result,[],false])
       r.onerror = () => echec(r.error)
     })
   } finally { db.close() }
@@ -34,15 +33,6 @@ export async function sauver(lot: Fiche[]) {
       transaction.oncomplete = () => ok()
       transaction.onabort = () => echec(transaction.error)
       const magasin = transaction.objectStore('morceaux')
-      if (fiches.some(f=>f.id==='studio-basse')) {
-        const curseur = magasin.openCursor()
-        curseur.onsuccess = () => {
-          const c = curseur.result
-          if (!c) return
-          if (c.value.origine==='catalogue' && /^studio-\d+$/.test(c.value.id)) c.delete()
-          c.continue()
-        }
-      }
       for (const f of fiches) magasin.put(f)
     })
   } finally { db.close() }

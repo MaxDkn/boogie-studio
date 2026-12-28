@@ -169,7 +169,7 @@ export default function Bibliotheque({ alerte, etudes, imports, enregistrer, ouv
     charger(true)
     alerter('')
     try {
-      const nouveaux = await ajouter(fichiers, tous)
+      const nouveaux = await ajouter(fichiers, tous, etudes)
       const ids = new Set(nouveaux.map(m => m.id))
       enregistrer([...nouveaux,...imports.filter(m => !ids.has(m.id))])
       filtrer('Mes imports')

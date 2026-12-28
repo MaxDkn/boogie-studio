@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import { unzipSync, strFromU8 } from 'fflate'
 import createModule from 'verovio/wasm'
 import { VerovioToolkit } from 'verovio/esm'
-import { mesuresParLigne, type Morceau } from './jeu'
+import { formatStandard, type Format, type Morceau } from './jeu'
 
 const max = 12 * 1024 * 1024
 
@@ -46,7 +46,7 @@ export function nettoyerSVG(svg: string) {
   return fragment
 }
 
-function miseEnPage(xml:string) {
+function miseEnPage(xml:string, colonnes:number) {
   const doc = documentXml(xml)
   const parties = Array.from(doc.getElementsByTagNameNS('*','part'))
   let nombre = 0
@@ -61,24 +61,27 @@ function miseEnPage(xml:string) {
         indication.removeAttribute('page-number')
         indication.removeAttribute('blank-page')
       }
-      if (!i || i % mesuresParLigne !== 0) return
+      if (!i || i % colonnes !== 0) return
       const debut = impressions[0] ?? doc.createElementNS(mesure.namespaceURI,'print')
       debut.setAttribute('new-system','yes')
       if (!impressions.length) mesure.insertBefore(debut,mesure.firstChild)
     })
   }
-  return { contenu:new XMLSerializer().serializeToString(doc.documentElement),
-    sauts:nombre > mesuresParLigne ? 'line' : 'none' } as const
+  return { nombre, contenu:new XMLSerializer().serializeToString(doc.documentElement),
+    sauts:nombre > colonnes ? 'line' : 'none' } as const
 }
 
 let moduleMusical: ReturnType<typeof createModule> | undefined
-export async function graver(xml: string, impression = false) {
-  const { contenu, sauts } = miseEnPage(xml)
+export async function graver(xml: string, impression = false, format:Format = formatStandard) {
+  const {colonnes, lignes} = impression ? formatStandard : format
+  const { contenu, sauts, nombre } = miseEnPage(xml,colonnes)
   moduleMusical ??= createModule()
   const outil = new VerovioToolkit(await moduleMusical)
   try {
-    outil.setOptions({inputFrom:'musicxml', pageWidth:impression ? 2050 : 2650, pageHeight:impression ? 2700 : 2100, header:'none',
-      footer:'none', systemMaxPerPage:impression ? 5 : 3, adjustPageHeight:true, svgViewBox:true, breaks:sauts})
+    outil.setOptions({inputFrom:'musicxml', pageWidth:impression ? 2050 : 450 + 550*colonnes,
+      pageHeight:impression ? 2700 : Math.max(1000,700*lignes), header:'none',
+      minLastJustification:!impression && nombre % colonnes === 0 ? 0 : 0.8,
+      footer:'none', systemMaxPerPage:impression ? 5 : lignes, adjustPageHeight:true, svgViewBox:true, breaks:sauts})
     if (!outil.loadData(contenu) || !outil.getPageCount()) throw Error('Partition illisible.')
     const midi = outil.renderToMIDI()
     if (!midi) throw Error('Impossible de lire les notes de cette partition.')

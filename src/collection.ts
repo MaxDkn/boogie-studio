@@ -43,34 +43,43 @@ function ancien(texte: string): Fiche[] {
 }
 
 export async function initialiser(grille:string[]) {
-  const catalogueLocal = catalogue(grille)
   const avertissements:string[] = []
   let sauvegardes:Fiche[] = []
   let accessible = true
+  let dansProjet = false
   try {
-    const [fiches, alertes] = await lire()
+    const [fiches, alertes, projet] = await lire()
     sauvegardes=fiches
+    dansProjet=projet
     avertissements.push(...alertes)
   } catch (e) { accessible=false; avertissements.push(String(e)) }
-  const ajouts:Fiche[] = []
-  const etudes = catalogueLocal.map(e => {
-    const source = convertir(e,'studio-basse','catalogue')
-    const precedent = sauvegardes.find(f => f.id===source.id && f.origine==='catalogue')
-    if (precedent) {
-      try { return reconstruire(precedent) }
-      catch { avertissements.push('La basse enregistrée est illisible. Copie intégrée utilisée.') }
-    } else ajouts.push(source)
-    return reconstruire(source)
-  })
+
+  // La grille versionnée reste la référence, même si une ancienne basse est encore en cache.
+  const etudes = catalogue(grille).map(e => reconstruire(convertir(e,'studio-basse','catalogue')))
   const imports:Morceau[] = []
-  for (const f of sauvegardes.filter(f=>f.origine!=='catalogue')) {
-    try { imports.push(reconstruire(f)) } catch { avertissements.push(f.nom+' — MIDI illisible.') }
+  const ajouts:Fiche[] = []
+  const titres = new Set(etudes.map(m=>normaliser(m.nom)))
+  function charger(f:Fiche, destination:Morceau[]) {
+    const titre = normaliser(f.nom)
+    if (f.origine==='catalogue' || titres.has(titre)) return
+    try {
+      destination.push(reconstruire(f))
+      titres.add(titre)
+    } catch { avertissements.push(f.nom+' — MIDI illisible.') }
+  }
+  // Les imports personnels priment en cas d’homonymie. Le catalogue livré
+  // avec le site est en lecture seule et ne reste pas en cache dans IndexedDB.
+  for (const f of sauvegardes) charger(f,imports)
+  if (!dansProjet) {
+    try {
+      const {default:partages} = await import('virtual:morceaux')
+      for (const f of partages) charger(f,etudes)
+    } catch { avertissements.push('Catalogue du projet indisponible.') }
   }
 
   try {
-    const texte=localStorage.getItem('boogie.morceaux')
+    const texte=!dansProjet && localStorage.getItem('boogie.morceaux')
     if (texte) {
-      const titres=new Set([...etudes,...imports].map(m=>normaliser(m.nom)))
       for (const f of ancien(texte)) if (!titres.has(normaliser(f.nom))) {
         imports.push(reconstruire(f))
         ajouts.push(f)
@@ -84,7 +93,7 @@ export async function initialiser(grille:string[]) {
   return {etudes, imports, alerte:avertissements.join(' · ')}
 }
 
-export async function ajouter(fichiers: File[], existants: Morceau[]) {
+export async function ajouter(fichiers: File[], existants: Morceau[], partages: Morceau[] = []) {
   type Duo = { nom:string, famille?:Famille, partition?: File, son?: File }
   const paires = new Map<string,Duo>()
   const lot:Fiche[] = []
@@ -106,7 +115,7 @@ export async function ajouter(fichiers: File[], existants: Morceau[]) {
   }
   for (const [cle,{nom,son,partition,famille}] of paires) {
     const avant=existants.find(m=>normaliser(m.nom)===cle)
-    const complete=avant && ((avant.origine==='midi' && partition && !son) || (avant.origine==='xml' && son && !partition))
+    const complete=avant && !partages.includes(avant) && ((avant.origine==='midi' && partition && !son) || (avant.origine==='xml' && son && !partition))
     if (avant && !complete) throw Error('Titre déjà présent — '+nom)
     try {
       const xml = partition ? await lirePartition(partition) : avant?.xml

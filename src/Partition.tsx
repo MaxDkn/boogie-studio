@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { mesuresParLigne, type PisteMidi } from './jeu'
+import { mesuresParLigne, type Format, type PisteMidi } from './jeu'
 import { sol, fa, quatre, accolade, note } from './symboles'
 
 const degres = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
@@ -38,29 +38,29 @@ function Tete({ x, hauteur, haut, creuse, becarre }: { x: number, hauteur: numbe
 }
 
 type PropsMidi = { morceau: PisteMidi, position: number, deplacer: (p: number) => void }
-export function PartitionMidi({ morceau, position, deplacer }: PropsMidi) {
-  const { jeu: { etapes } } = morceau
-  const lignes = useMemo(() => decouper(morceau), [morceau])
-  const page = 3 * Math.floor((lignes.findIndex(n => n > position) - 1) / 3)
-  return <div className="partition">
-    {[page,page+1,page+2].filter(i => i+1 < lignes.length).map(i =>
-      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i}}/>)}
+export function PartitionMidi({ morceau, position, deplacer, format }: PropsMidi & {format:Format}) {
+  const {colonnes, lignes:hauteur} = format
+  const lignes = useMemo(() => decouper(morceau,colonnes), [morceau,colonnes])
+  const page = hauteur * Math.floor((lignes.findIndex(n => n > position) - 1) / hauteur)
+  return <div className="partition" style={{gridTemplateRows:'repeat('+hauteur+',minmax(0,1fr))'}}>
+    {Array.from({length:hauteur},(_,k)=>page+k).filter(i => i+1 < lignes.length).map(i =>
+      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i,colonnes}}/>)}
   </div>
 }
 
-export function decouper({mesures,jeu}:PisteMidi) {
+export function decouper({mesures,jeu}:PisteMidi, colonnes=mesuresParLigne) {
   const lignes = []
-  for (let i=0; i<mesures.length; i+=mesuresParLigne) lignes.push(mesures[i].premiere)
+  for (let i=0; i<mesures.length; i+=colonnes) lignes.push(mesures[i].premiere)
   return [...lignes,jeu.etapes.length]
 }
 
-export function SystemeMidi({morceau,position,deplacer,lignes,i}: PropsMidi & {
-  lignes:number[], i:number
+export function SystemeMidi({morceau,position,deplacer,lignes,i,colonnes=mesuresParLigne}: PropsMidi & {
+  lignes:number[], i:number, colonnes?:number
 }) {
   const { mesures, jeu: { etapes } } = morceau
   const debut = lignes[i], fin = lignes[i+1]
   const groupes = etapes.slice(debut, fin)
-  const largeur = Math.max(1316, 144 + 30*groupes.length)
+  const largeur = Math.max(144 + 293*colonnes, 144 + 30*groupes.length)
   const hauteurs = groupes.flatMap(g => g.notes.map(n => y(n.hauteur, !n.gauche)))
   const haut = Math.min(0, ...hauteurs.map(v => v - 21))
   const bas = Math.max(205, ...hauteurs.map(v => v + 15))

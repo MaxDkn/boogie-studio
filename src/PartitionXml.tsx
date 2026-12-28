@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Morceau } from './jeu'
+import type { Format, Morceau } from './jeu'
 import { graver, reperes, nettoyerSVG } from './musicxml'
 import { PartitionMidi } from './Partition'
 
-type Props = { morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean }
+type Props = { morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
 type Partition = ReturnType<typeof reperes> & Awaited<ReturnType<typeof graver>>
 
-export default function PartitionXml({morceau,position,deplacer,apprendre}: Props) {
+export default function PartitionXml({morceau,position,deplacer,apprendre,format}: Props) {
   const zone = useRef<HTMLDivElement>(null)
   const [partition,afficher] = useState<Partition>()
   const [erreur,signaler] = useState(false)
@@ -14,13 +14,13 @@ export default function PartitionXml({morceau,position,deplacer,apprendre}: Prop
     let fini = false
     let liberer = () => {}
     afficher(undefined)
-    graver(morceau.xml!).then(resultat => {
+    graver(morceau.xml!,false,format).then(resultat => {
       liberer = () => resultat.outil.destroy()
       if (fini) return liberer()
       afficher({...resultat,...reperes(resultat.outil,morceau)})
     }).catch(() => { if (!fini) signaler(true) })
     return () => { fini = true; liberer() }
-  },[morceau])
+  },[morceau,format])
 
   const page = partition?.pages[position] ?? 1
   const elements = useRef(new Map<string,Element>())
@@ -48,7 +48,7 @@ export default function PartitionXml({morceau,position,deplacer,apprendre}: Prop
   },[partition,page,position,apprendre,morceau])
   if (erreur) return <>
     <small role="alert">Partition indisponible. Affichage simplifié du MIDI.</small>
-    <PartitionMidi morceau={morceau} position={position} deplacer={deplacer}/>
+    <PartitionMidi morceau={morceau} position={position} deplacer={deplacer} format={format}/>
   </>
   return <div ref={zone} className="gravure" aria-busy={!partition}
     aria-label={'Partition MusicXML, page '+page} onClick={e => {

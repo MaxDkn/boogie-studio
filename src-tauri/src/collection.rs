@@ -34,8 +34,48 @@ pub struct Fiche {
     xml: String,
 }
 
-fn racine(app: &tauri::AppHandle) -> Resultat<PathBuf> {
-    Ok(app.path().app_data_dir().map_err(erreur)?.join("Morceaux"))
+// En développement, le dépôt ouvert fait autorité. L’application installée
+// sur ce Mac peut retrouver le même dépôt sans embarquer son chemin absolu.
+fn projet(config: &Path, actif: Option<&Path>) -> Resultat<Option<PathBuf>> {
+    let fichier = config.join("projet.json");
+    if let Some(racine) = actif {
+        let valeur = serde_json::to_vec(racine).map_err(erreur)?;
+        if fs::read(&fichier).ok().as_ref() != Some(&valeur) {
+            fs::create_dir_all(config).map_err(erreur)?;
+            if fichier.is_symlink() {
+                return Err("Chemin de projet invalide.".into());
+            }
+            fs::write(fichier, valeur).map_err(erreur)?;
+        }
+        return Ok(Some(racine.join("Morceaux")));
+    }
+    if !fichier.exists() {
+        return Ok(None);
+    }
+    let racine: PathBuf =
+        serde_json::from_slice(&fs::read(fichier).map_err(erreur)?).map_err(erreur)?;
+    if !racine.is_absolute()
+        || !racine.join("src-tauri/tauri.conf.json").is_file()
+        || !racine.join("grille.json").is_file()
+    {
+        return Err("Dépôt introuvable. Relance npm run tauri dev depuis le projet.".into());
+    }
+    Ok(Some(racine.join("Morceaux")))
+}
+
+fn racine(app: &tauri::AppHandle) -> Resultat<(PathBuf, bool)> {
+    #[cfg(debug_assertions)]
+    let actif = Path::new(env!("CARGO_MANIFEST_DIR")).parent();
+    #[cfg(not(debug_assertions))]
+    let actif = None;
+    let config = app.path().app_config_dir().map_err(erreur)?;
+    match projet(&config, actif)? {
+        Some(dir) => Ok((dir, true)),
+        None => Ok((
+            app.path().app_data_dir().map_err(erreur)?.join("Morceaux"),
+            false,
+        )),
+    }
 }
 
 fn init(root: &Path) -> Resultat<()> {
@@ -238,20 +278,22 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
 }
 
 #[tauri::command]
-pub fn lire_collection(app: tauri::AppHandle) -> Resultat<(Vec<Fiche>, Vec<String>)> {
+pub fn lire_collection(app: tauri::AppHandle) -> Resultat<(Vec<Fiche>, Vec<String>, bool)> {
     let _acces = ACCES.lock().map_err(erreur)?;
-    lire(&racine(&app)?)
+    let (dir, dans_projet) = racine(&app)?;
+    let (morceaux, alertes) = lire(&dir)?;
+    Ok((morceaux, alertes, dans_projet))
 }
 
 #[tauri::command]
 pub fn classer(app: tauri::AppHandle, fiches: Vec<Fiche>) -> Resultat<()> {
     let _acces = ACCES.lock().map_err(erreur)?;
-    ecrire(&racine(&app)?, &fiches)
+    ecrire(&racine(&app)?.0, &fiches)
 }
 
 #[tauri::command]
 pub fn montrer_dossier(app: tauri::AppHandle) -> Resultat<()> {
-    let root = racine(&app)?;
+    let (root, _) = racine(&app)?;
     init(&root)?;
     let programme = if cfg!(target_os = "macos") {
         "open"
@@ -326,4 +368,21 @@ fn classe_et_recharge_sans_perdre_le_midi() {
         .join("interpretation.mid")
         .is_file());
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn partage_le_dossier_du_projet_avec_la_version_installee() {
+    let tmp = std::env::temp_dir().join(format!("boogie-projet-{}", std::process::id()));
+    let config = tmp.join("config");
+    let depot = tmp.join("mon projet");
+    assert_eq!(projet(&config, None).unwrap(), None);
+    fs::create_dir_all(depot.join("src-tauri")).unwrap();
+    fs::write(depot.join("src-tauri/tauri.conf.json"), "{}").unwrap();
+    fs::write(depot.join("grille.json"), "[]").unwrap();
+    let attendu = Some(depot.join("Morceaux"));
+    assert_eq!(projet(&config, Some(&depot)).unwrap(), attendu);
+    assert_eq!(projet(&config, None).unwrap(), attendu);
+    fs::remove_dir_all(&depot).unwrap();
+    assert!(projet(&config, None).is_err());
+    fs::remove_dir_all(tmp).unwrap();
 }

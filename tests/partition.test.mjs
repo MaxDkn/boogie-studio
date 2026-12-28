@@ -20,6 +20,7 @@ test('Chaque note du catalogue retrouve sa position dans le MusicXML et le MIDI'
     const { ouvrirMidi } = await vite.ssrLoadModule('/src/midi.ts')
     const { graver, reperes } = await vite.ssrLoadModule('/src/musicxml.ts')
     assert.deepEqual(catalogue(grille).map(e => e.nom),['Shuffle en do'])
+    const { formatEcran } = await vite.ssrLoadModule('/src/jeu.ts')
     const { decouper } = await vite.ssrLoadModule('/src/Partition.tsx')
     for (const [i, etude] of catalogue(grille).entries()) {
       const fiche = convertir(etude, 'studio-'+i, 'catalogue')
@@ -42,6 +43,27 @@ test('Chaque note du catalogue retrouve sa position dans le MusicXML et le MIDI'
           assert.equal(points[p].length, e.notes.length, fiche.nom+' à la position '+p)
         })
       } finally { outil.destroy() }
+
+      for (const [largeur,hauteur,colonnes,lignes] of [
+        [390,650,1,4], [610,520,2,3], [800,210,3,1], [1440,480,4,3],
+      ]) {
+        const format = formatEcran(largeur,hauteur)
+        assert.deepEqual(format,{colonnes,lignes})
+        const {outil} = await graver(fiche.xml,false,format)
+        try {
+          const groupes = tailles(outil)
+          assert.deepEqual(groupes.flat(), Array(12/colonnes).fill(colonnes))
+          assert.ok(groupes.every(page=>page.length <= lignes))
+          assert.equal(groupes[0].length,lignes)
+          const {pages,points} = reperes(outil,piste)
+          assert.equal(pages.at(-1),groupes.length)
+          assert.ok(points.every(notes=>notes.length===1))
+          assert.deepEqual(decouper(piste,colonnes),Array.from({length:12/colonnes+1},(_,i)=>i*8*colonnes))
+        } finally { outil.destroy() }
+      }
+      const pdfMobile = await graver(fiche.xml,true,formatEcran(360,650))
+      try { assert.deepEqual(tailles(pdfMobile.outil),[[4,4,4]]) }
+      finally { pdfMobile.outil.destroy() }
 
       for (const impression of [false,true]) {
         const basse = await graver(fiche.xml,impression)

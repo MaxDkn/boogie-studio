@@ -20,3 +20,7 @@ src-tauri/gen/
 *.log
 *.tmp
 out.txt
+
+# Dossiers de travail internes à la bibliothèque
+/Morceaux/.import-*/
+/Morceaux/.catalogue-*/

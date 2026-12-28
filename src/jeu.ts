@@ -1,6 +1,16 @@
 import { type Etude, type Famille, secondeParTemps, attaque } from './apercu'
 
 export const mesuresParLigne = 4
+export type Format = { colonnes:number, lignes:number }
+export const formatStandard:Format = { colonnes:mesuresParLigne, lignes:3 }
+
+export function formatEcran(largeur:number, hauteur:number):Format {
+  // Réserver la place des clés, puis garder environ 220 px par mesure.
+  return {
+    colonnes:Math.max(1,Math.min(mesuresParLigne, Math.floor((largeur-60)/220))),
+    lignes:Math.max(1,Math.min(4, Math.floor(hauteur/150))),
+  }
+}
 
 export type Note = {
   hauteur: number, debut: number, relache: number, fin: number,
