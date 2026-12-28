@@ -1,6 +1,5 @@
 import DOMPurify from 'dompurify'
 import { unzipSync, strFromU8 } from 'fflate'
-import createModule from 'verovio/wasm'
 import { VerovioToolkit } from 'verovio/esm'
 import { formatStandard, type Format, type Morceau } from './jeu'
 
@@ -71,11 +70,20 @@ function miseEnPage(xml:string, colonnes:number) {
     sauts:nombre > colonnes ? 'line' : 'none' } as const
 }
 
-let moduleMusical: ReturnType<typeof createModule> | undefined
+async function chargerVerovio() {
+  // Module minimal (func (try_table)) pour les anciennes WebView sans try_table.
+  const moderne = WebAssembly.validate(Uint8Array.of(
+    0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 3,2,1,0, 10,8,1,6,0,0x1f,0x40,0,11,11,
+  ))
+  const { default: creer } = moderne ? await import('virtual:verovio') : await import('verovio/wasm')
+  return creer()
+}
+
+let moduleMusical: ReturnType<typeof chargerVerovio> | undefined
 export async function graver(xml: string, impression = false, format:Format = formatStandard) {
   const {colonnes, lignes} = impression ? formatStandard : format
   const { contenu, sauts, nombre } = miseEnPage(xml,colonnes)
-  moduleMusical ??= createModule()
+  moduleMusical ??= chargerVerovio()
   const outil = new VerovioToolkit(await moduleMusical)
   try {
     outil.setOptions({inputFrom:'musicxml', pageWidth:impression ? 2050 : 450 + 550*colonnes,

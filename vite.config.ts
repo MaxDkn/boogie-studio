@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { verovio } from './scripts/verovio'
 import { defineConfig } from 'vite'
 import { readTracks } from './scripts/tracks'
 
@@ -15,5 +16,5 @@ export default defineConfig({
       const tracks = readTracks(resolve('tracks'))
       return 'export default ' + JSON.stringify(tracks)
     },
-  }],
+  }, verovio()],
 })

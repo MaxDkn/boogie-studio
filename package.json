@@ -25,6 +25,7 @@
     "@types/react": "19.2.15",
     "@types/react-dom": "19.2.3",
     "@xmldom/xmldom": "0.9.12",
+    "binaryen": "134.0.0",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   }
