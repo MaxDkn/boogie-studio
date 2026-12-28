@@ -5,6 +5,7 @@ import { ajouter, normaliser } from './collection'
 import { sauver } from './stockage'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { exporter } from './pdf'
+import Publication from './Publication'
 import { ecouter } from './piano'
 import consigne from './transcription.txt?raw'
 
@@ -291,6 +292,8 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
           <FolderOpen size={16}/> Lier le projet
         </Button>}
         {dansProjet && <>
+          {desktop && navigator.platform.startsWith('Mac') &&
+            <Publication etudes={etudes} imports={imports} disabled={chargement}/>}
           <Button.Icon variant="ghost" aria-label="Afficher les fichiers" title="Afficher les fichiers"
             onClick={() => void invoke('montrer_dossier').catch(e => alerter(String(e)))}><FolderOpen size={16}/></Button.Icon>
           <Button className="importer" disabled={chargement} onClick={() => {

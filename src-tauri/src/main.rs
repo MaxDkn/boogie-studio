@@ -3,6 +3,7 @@
 mod collection;
 mod export;
 mod piano;
+mod publication;
 
 #[tauri::command]
 fn grille_blues() -> [String; 12] {
@@ -19,6 +20,9 @@ fn main() {
             collection::classer,
             collection::rename_track,
             collection::montrer_dossier,
+            publication::publication_preview,
+            publication::publish_library,
+            publication::pages_status,
             grille_blues,
             piano::ecouter_midi,
             piano::fermer_midi

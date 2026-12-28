@@ -235,3 +235,22 @@ dialog .formats { font-size:12px; color:var(--secondaire); margin-top:12px }
 .gravure :is(.ending,.fing,.reh,.tempo) { font-weight:bold }
 .gravure :is(.dir,.dynam,.mNum) { font-style:italic }
 .gravure .placeholder { visibility:hidden }
+
+.outils .publier { flex: none; font-size: 13px; color: var(--secondaire); gap: 7px }
+.outils .publier:disabled { opacity: .8 }
+.outils .publier:enabled:hover { color: var(--bleu) }
+.publication { width: min(460px, 92vw) }
+.publication ul { list-style: none; padding: 0; margin: 18px 0; overflow: auto; max-height: 42dvh }
+.publication li { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--separateur) }
+.publication li span { flex: 0 0 88px; font-size: 12px; color: var(--secondaire) }
+.publication strong { font-weight: 550; overflow-wrap: anywhere }
+.publication footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px }
+@media (prefers-reduced-motion: no-preference) {
+  .publier .rotation { animation: rotation 1s linear infinite }
+  @keyframes rotation { to { transform: rotate(360deg) } }
+}
+@media (min-width: 836px) and (max-width: 1040px), (max-width: 710px) {
+  .outils:has(.publier) { flex-wrap: wrap; gap: 8px }
+  .outils:has(.publier) h1 { flex: auto }
+  .outils:has(.publier) .recherche { width: 100%; order: 2 }
+}

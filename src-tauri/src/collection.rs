@@ -8,7 +8,7 @@ use std::{
 };
 use tauri::Manager;
 
-const FOLDERS: [(&str, &str); 6] = [
+pub(crate) const FOLDERS: [(&str, &str); 6] = [
     ("Basses", "bass"),
     ("Accords", "chords"),
     ("Riffs", "riffs"),
@@ -16,7 +16,7 @@ const FOLDERS: [(&str, &str); 6] = [
     ("Turnarounds", "turnarounds"),
     ("Mixtes", "mixed"),
 ];
-static ACCES: Mutex<()> = Mutex::new(());
+pub(crate) static ACCES: Mutex<()> = Mutex::new(());
 type Resultat<T> = Result<T, String>;
 fn erreur(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -76,7 +76,7 @@ fn racine(app: &tauri::AppHandle) -> Resultat<Option<PathBuf>> {
     projet(&app.path().app_config_dir().map_err(erreur)?, actif)
 }
 
-fn tracks(app: &tauri::AppHandle) -> Resultat<PathBuf> {
+pub(crate) fn tracks(app: &tauri::AppHandle) -> Resultat<PathBuf> {
     racine(app)?.ok_or_else(|| "Relie d’abord l’application au projet boogie-studio.".into())
 }
 

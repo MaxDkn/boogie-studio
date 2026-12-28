@@ -23,7 +23,7 @@ npm run dev
 
 Pour la version Mac, installe aussi Rust et les outils de développement Xcode, puis lance `npm run tauri dev` à la place de `npm run dev`.
 
-L’application de bureau classe les imports dans `tracks/` par famille. Pour publier un morceau sur le site, ajoute son dossier complet à Git et pousse sur `main`. La version web permet de consulter et travailler les morceaux publiés.
+L’application de bureau classe les imports dans `tracks/` par famille. Sur Mac, clique sur **Publier** et vérifie le récapitulatif avant de confirmer. Seuls les fichiers des morceaux et `grille.json` sont envoyés sur `main`. La version web permet de consulter et travailler les morceaux publiés.
 
 Avant d’ouvrir une pull request vers `main`, vérifie tes modifications.
 
