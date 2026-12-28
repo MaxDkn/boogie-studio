@@ -13,10 +13,10 @@ Importe un fichier MIDI ou MusicXML, écoute le passage, puis rejoue-le en suiva
 
 ## Contribuer
 
-Crée un fork du dépôt, clone-le et pars de la branche `dev`. Avec Node.js 24 et npm, lance la version web depuis la racine du projet.
+Crée un fork du dépôt, clone-le et pars de la branche `main`. Avec Node.js 24 et npm, lance la version web depuis la racine du projet.
 
 ```sh
-git switch -c ma-contribution origin/dev
+git switch -c ma-contribution origin/main
 npm ci
 npm run dev
 ```
@@ -25,7 +25,7 @@ Pour la version Mac, installe aussi Rust et les outils de développement Xcode, 
 
 Les imports de `npm run tauri dev` sont classés par famille dans `Morceaux/`. Pour partager un morceau, ajoute son dossier complet à Git. Le site se met à jour quand les fichiers arrivent sur `main`. Les imports effectués sur le site restent dans le navigateur.
 
-Avant d’ouvrir une pull request vers `dev`, vérifie tes modifications.
+Avant d’ouvrir une pull request vers `main`, vérifie tes modifications.
 
 ```sh
 node --test tests/*.test.mjs

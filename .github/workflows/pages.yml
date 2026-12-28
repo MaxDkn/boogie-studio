@@ -2,14 +2,14 @@ name: Boogie Studio Web
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: boogie-web-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
+  group: boogie-web
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -27,14 +27,12 @@ jobs:
       - run: node --test tests/*.test.mjs
       - run: npm run build -- --base="/${GITHUB_REPOSITORY#*/}/"
       - name: Préparer les fichiers pour GitHub Pages
-        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
   deploy:
     name: Publication sur GitHub Pages
-    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
