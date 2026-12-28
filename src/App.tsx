@@ -4,6 +4,7 @@ import { connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
 import { PartitionMidi } from './Partition'
 import PartitionXml from './PartitionXml'
+import { prechargerVerovio } from './musicxml'
 import Clavier from './Clavier'
 
 import { Button } from '@pikoloo/darwin-ui/button'
@@ -21,6 +22,8 @@ type Props = {etudes:Morceau[], imports:Morceau[], dansProjet:boolean, alerte:st
 export default function App({ etudes, imports: initiaux, dansProjet, alerte }: Props) {
   const [imports, enregistrer] = useState(initiaux)
   const [selection, choisir] = useState<Morceau | null>(null)
+  useEffect(() => { void prechargerVerovio() }, [])
+
   return <>
     <Bibliotheque dansProjet={dansProjet} alerte={alerte} etudes={etudes} imports={imports} enregistrer={enregistrer}
       ouverte={!selection} travailler={choisir} />

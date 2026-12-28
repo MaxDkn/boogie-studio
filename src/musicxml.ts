@@ -80,11 +80,19 @@ async function chargerVerovio() {
 }
 
 let moduleMusical: ReturnType<typeof chargerVerovio> | undefined
+export function prechargerVerovio() {
+  if (!moduleMusical) {
+    moduleMusical = chargerVerovio()
+    // En cas d'échec en arrière-plan, la prochaine ouverture pourra réessayer.
+    moduleMusical.catch(() => { moduleMusical = undefined })
+  }
+  return moduleMusical
+}
+
 export async function graver(xml: string, impression = false, format:Format = formatStandard) {
   const {colonnes, lignes} = impression ? formatStandard : format
   const { contenu, sauts, nombre } = miseEnPage(xml,colonnes)
-  moduleMusical ??= chargerVerovio()
-  const outil = new VerovioToolkit(await moduleMusical)
+  const outil = new VerovioToolkit(await prechargerVerovio())
   try {
     outil.setOptions({inputFrom:'musicxml', pageWidth:impression ? 2050 : 450 + 550*colonnes,
       pageHeight:impression ? 2700 : Math.max(1000,700*lignes), header:'none',

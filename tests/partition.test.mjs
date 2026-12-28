@@ -18,7 +18,7 @@ test('Chaque note du catalogue retrouve sa position dans le MusicXML et le MIDI'
     const { catalogue } = await vite.ssrLoadModule('/src/apercu.ts')
     const { convertir } = await vite.ssrLoadModule('/src/convertir.ts')
     const { ouvrirMidi } = await vite.ssrLoadModule('/src/midi.ts')
-    const { graver, reperes } = await vite.ssrLoadModule('/src/musicxml.ts')
+    const { graver, reperes, prechargerVerovio } = await vite.ssrLoadModule('/src/musicxml.ts')
     assert.deepEqual(catalogue(grille).map(e => e.nom),['Shuffle en do'])
     const { formatEcran } = await vite.ssrLoadModule('/src/jeu.ts')
     const { decouper } = await vite.ssrLoadModule('/src/Partition.tsx')
@@ -29,7 +29,10 @@ test('Chaque note du catalogue retrouve sa position dans le MusicXML et le MIDI'
       assert.ok(Math.abs(piste.jeu.duree - 16) < 0.001)
       assert.deepEqual(piste.jeu.etapes.slice(0,8).map(e => e.notes[0].hauteur),[48,48,57,48,55,48,57,55])
       assert.ok(piste.jeu.etapes.every(e => e.notes.length===1 && e.notes[0].gauche))
+      const chargement = prechargerVerovio()
+      assert.equal(prechargerVerovio(), chargement)
       const { outil, midi } = await graver(fiche.xml)
+      assert.equal(prechargerVerovio(), chargement)
       try {
         assert.deepEqual(tailles(outil),[[4,4,4]])
         assert.deepEqual(decouper(piste),[0,32,64,96])
@@ -92,4 +95,17 @@ test('Vite prépare Verovio pour le navigateur même si Node ne reconnaît pas t
   t.mock.method(WebAssembly, 'validate', () => false)
   const module = await vite.transformRequest('virtual:verovio')
   assert.ok(module?.code.includes('createVerovioModule'))
+})
+
+test('Un échec de préchargement permet une nouvelle tentative', async t => {
+  const vite = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, watch: null } })
+  t.after(() => vite.close())
+  const { prechargerVerovio } = await vite.ssrLoadModule('/src/musicxml.ts')
+  const validation = t.mock.method(WebAssembly, 'validate', () => { throw Error('Indisponible') })
+  const premier = prechargerVerovio()
+  await assert.rejects(premier, /Indisponible/)
+  validation.mock.restore()
+  const second = prechargerVerovio()
+  assert.notEqual(second, premier)
+  await second
 })
