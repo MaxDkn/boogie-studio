@@ -1,4 +1,4 @@
-import type { Jeu } from './jeu'
+import type { Jeu, Morceau, Note } from './jeu'
 
 export type Curseur = { position: number, temps?: number }
 export type Reperage = { marqueurs: number[], marquer: (p:number) => void }
@@ -20,6 +20,48 @@ export function suiteApprentissage(p:number, suivant:number, nombre:number, poin
     if (retour <= points[1]) return retour
   }
   return suivant
+}
+
+type Etat = {
+  mode: 'pause' | 'ecoute' | 'termine'
+  position: number
+  jouees: number[]
+  touches?: Note[]
+  depart?: Curseur
+}
+
+export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
+  const complet = origine !== 'catalogue' && origine !== 'json'
+  const basse = famille === 'Basses'
+  const attendues = (p:number) => etapes[p].notes.filter(n => complet || n.gauche === basse)
+  function prochaine(p:number) {
+    while (p < etapes.length && !attendues(p).length) p++
+    return p
+  }
+  const premiere = Math.min(prochaine(0), etapes.length-1)
+  const debut: Etat = {mode:'pause', position:premiere, jouees:[]}
+
+  // L'écoute conserve son temps exact, même si on attend la prochaine note après un silence.
+  function pause(depart:Curseur): Etat {
+    let p = depart.position
+    if (!complet && !basse && p % 2 && !attendues(p).length && attendues(p-1).length) p--
+    const cible = prochaine(p)
+    return { ...debut, position:cible < etapes.length ? cible : premiere, depart }
+  }
+
+  function valider(etat:Etat, n:number, marqueurs:number[]): Etat {
+    if (etat.mode === 'ecoute' || etat.jouees.includes(n)) return etat
+    const p = etat.position
+    const cibles = new Set(attendues(p).map(note => note.hauteur))
+    if (!cibles.has(n)) return etat
+    const jouees = [...etat.jouees, n]
+    if (jouees.length < cibles.size) return { ...etat, mode:'pause', jouees }
+    const suite = suiteApprentissage(p, prochaine(p + 1), etapes.length, marqueurs, prochaine)
+    if (suite >= etapes.length) return { ...debut, mode:'termine' }
+    // Une étape validée remplace le point de reprise enregistré à la pause.
+    return { ...debut, position:suite, depart:{position:suite} }
+  }
+  return { complet, debut, attendues, pause, valider }
 }
 
 export function parcours({etapes,duree}:Jeu, depart:Curseur, points:number[]) {

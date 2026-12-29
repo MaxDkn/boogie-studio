@@ -2,36 +2,44 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Morceau, Note } from './jeu'
 import { parcours, type Curseur } from './lecture'
 
-export function connecter(recevoir: (n: number) => void, indisponible: () => void) {
-  let actif = true
-  const transmettre = (n: number) => { if (actif) recevoir(n) }
-  const erreur = () => { if (actif) indisponible() }
+export function connecter(recevoir: (n: number) => void) {
+  const ecoute = new AbortController()
+  const { signal } = ecoute
+  const transmettre = (n: number) => { if (!signal.aborted) recevoir(n) }
 
   if (isTauri()) {
-    const canal = new Channel<number>()
-    canal.onmessage = transmettre
-    invoke('ecouter_midi', { canal }).catch(erreur)
+    // Réévaluer les entrées au retour des réglages Bluetooth, sans scrutation périodique.
+    const brancher = () => {
+      const canal = new Channel<number>(transmettre)
+      void invoke('ecouter_midi', { canal }).catch(() => {})
+    }
+    brancher()
+    window.addEventListener('focus', brancher, { signal })
     return () => {
-      actif = false
-      void invoke('fermer_midi')
+      ecoute.abort()
+      void invoke('fermer_midi').catch(() => {})
     }
   }
 
-  const ecoute = new AbortController()
-  if (!navigator.requestMIDIAccess) erreur()
-  else navigator.requestMIDIAccess().then(midi => {
-    if (!actif) return
-    const options = { signal: ecoute.signal }
+  async function brancherWeb() {
+    if (!navigator.requestMIDIAccess) return
+    const midi = await navigator.requestMIDIAccess()
+    if (signal.aborted) return
     function touche({ data }: MIDIMessageEvent) {
       if (data && (data[0] & 0xf0) === 0x90 && data[2] > 0) transmettre(data[1])
     }
     function brancher() {
-      midi.inputs.forEach(entree => entree.addEventListener('midimessage', touche, options))
+      midi.inputs.forEach(entree => entree.addEventListener('midimessage', touche, { signal }))
     }
     brancher()
-    midi.addEventListener('statechange', brancher, options)
-  }).catch(erreur)
-  return () => { actif = false; ecoute.abort() }
+    midi.addEventListener('statechange', brancher, { signal })
+    signal.addEventListener('abort', () => {
+      midi.inputs.forEach(entree => { void entree.close().catch(() => {}) })
+    }, { once:true })
+  }
+  // L'accès MIDI est facultatif. Le clavier à l'écran reste toujours disponible.
+  void brancherWeb().catch(() => {})
+  return () => ecoute.abort()
 }
 
 const sons = import.meta.glob<string>('./salamander/*.mp3', { eager: true, query: '?inline', import: 'default' })

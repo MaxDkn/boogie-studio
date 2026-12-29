@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { basculerMarqueur, parcours, suiteApprentissage } from '../src/lecture.ts'
+import { basculerMarqueur, exercice, parcours, suiteApprentissage } from '../src/lecture.ts'
 
 const jeu = {
   duree: 2,
@@ -85,4 +85,74 @@ test('Web Audio reprend un son tenu et programme le tour suivant sans note aprè
   temps=2
   tick()
   assert.equal(attaques.length,4)
+})
+
+test('Dès l’ouverture et en pause, seule une bonne note déplace la reprise', () => {
+  const { debut, pause, valider } = exercice({ jeu, origine:'midi' })
+  assert.equal(valider(debut, 47, []), debut)
+  assert.equal(valider(debut, 48, []).position, 1)
+  const lecture = { ...debut, mode:'ecoute' }
+  assert.equal(valider(lecture, 48, []), lecture)
+  const arret = pause({position:1, temps:.7})
+  assert.equal(valider(arret, 48, []), arret)
+  assert.equal(parcours(jeu, arret.depart, []).debut, .7)
+  const suite = valider(arret, 51, [])
+  assert.equal(suite.position, 2)
+  assert.equal(parcours(jeu, suite.depart, []).debut, 1)
+  assert.deepEqual(valider(suite, 54, [1,2]).depart, {position:1})
+  const fin = valider(pause({position:3}), 57, [])
+  assert.equal(fin.mode, 'termine')
+  assert.equal(valider(fin, 48, []).position, 1)
+})
+
+test('Un accord attend toutes ses notes et la pratique saute les silences', () => {
+  const etapes = [[],[48,60],[],[62]].map(notes => ({notes:notes.map(hauteur => ({hauteur}))}))
+  const { debut, pause, valider } = exercice({ jeu:{etapes}, origine:'paire' })
+  assert.equal(debut.position, 1)
+  const main = valider(debut, 60, [])
+  assert.deepEqual(main.jouees, [60])
+  assert.equal(valider(main, 60, []), main)
+  assert.equal(valider(main, 48, []).position, 3)
+  const silence = pause({position:2, temps:1.2})
+  assert.equal(silence.position, 3)
+  assert.equal(silence.depart.temps, 1.2)
+})
+
+test('Web MIDI est facultatif, branche les nouveaux pianos et ferme les entrées en quittant', async t => {
+  const vite = await createServer({optimizeDeps:{noDiscovery:true,include:[]},
+    server:{middlewareMode:true,ws:false,hmr:false,watch:null}})
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const navigateur = {}
+  Object.defineProperty(globalThis, 'navigator', {value:navigateur, configurable:true})
+  t.after(async () => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+    else delete globalThis.navigator
+    await vite.close()
+  })
+  const { connecter } = await vite.ssrLoadModule('/src/piano.ts')
+  const attentes = () => new Promise(resolve => setImmediate(resolve))
+  connecter(assert.fail)()
+  navigateur.requestMIDIAccess = async () => { throw Error('Refus') }
+  const refus = connecter(assert.fail)
+  await attentes()
+  refus()
+
+  const midi = Object.assign(new EventTarget(), {inputs:new Map()})
+  navigateur.requestMIDIAccess = async () => midi
+  const notes = []
+  const fermer = connecter(n => notes.push(n))
+  await attentes()
+  let ferme = false
+  const piano = Object.assign(new EventTarget(), {close:async () => { ferme = true }})
+  midi.inputs.set('piano', piano)
+  midi.dispatchEvent(new Event('statechange'))
+  midi.dispatchEvent(new Event('statechange'))
+  const jouer = data => piano.dispatchEvent(Object.assign(new Event('midimessage'), {data}))
+  jouer([0x90, 48, 0])
+  jouer([0x80, 48, 80])
+  jouer([0x91, 48, 80])
+  fermer()
+  jouer([0x91, 51, 80])
+  assert.deepEqual(notes, [48])
+  assert.ok(ferme)
 })
