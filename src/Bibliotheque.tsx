@@ -72,6 +72,7 @@ type Props = {
   dansProjet:boolean, alerte:string, etudes: Morceau[], imports: Morceau[], enregistrer: (p: Morceau[]) => void
   ouverte: boolean, travailler: (m: Morceau) => void
 }
+const ecranMobile = window.matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 960px)')
 const groupes = ['Tous les morceaux', 'Favoris', 'Mes imports']
 
 function DeleteDialog({track, onDelete, onCancel}: {
@@ -192,6 +193,20 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
   }
   const [filtre, filtrer] = useState(groupes[0])
   const [texte, rechercher] = useState('')
+  const [mobile, modeMobile] = useState(() => !desktop && ecranMobile.matches)
+  useEffect(() => {
+    if (desktop) return
+    const adapter = () => {
+      modeMobile(ecranMobile.matches)
+      // Ne pas conserver une recherche ou une famille devenue invisible.
+      if (ecranMobile.matches) {
+        filtrer(groupes[0])
+        rechercher('')
+      }
+    }
+    ecranMobile.addEventListener('change', adapter)
+    return () => ecranMobile.removeEventListener('change', adapter)
+  }, [desktop])
   const [favoris, marquer] = useState(()=>[...etudes,...imports].filter(m=>m.favorite).map(m=>m.id))
   const [selection, choisir] = useState<Morceau | undefined>(etudes[0] ?? imports[0])
   const [lecture, lire] = useState<Morceau | null>(null)
@@ -238,6 +253,8 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
     (f === 'Favoris' && favoris.includes(m.id)) || (f === 'Mes imports' && imports.includes(m))
   const visibles = tous.filter(m => correspond(m, filtre) && normaliser(m.nom + ' ' + m.famille).includes(normaliser(texte)))
   if (ordre === 'nom') visibles.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+  if (ordre === 'type') visibles.sort((a, b) =>
+    familles.indexOf(a.famille) - familles.indexOf(b.famille) || a.nom.localeCompare(b.nom, 'fr'))
   if (ordre === 'court' || ordre === 'long') visibles.sort((a,b) => (a.jeu.duree - b.jeu.duree) * (ordre === 'court' ? 1 : -1))
   const actif = selection && visibles.includes(selection) ? selection : visibles[0]
 
@@ -369,7 +386,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
     </Button>
   }
 
-  return <div className="bibliotheque" hidden={!ouverte}>
+  return <div className="bibliotheque" data-mobile={mobile} hidden={!ouverte}>
     <aside>
       <h2>Bibliothèque</h2>
       <nav>{groupes.slice(0, dansProjet ? 3 : 2).map(categorie)}</nav>
@@ -405,6 +422,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                 <label>Titre <ArrowUpDown size={13}/>
                   <select aria-label="Trier les morceaux" value={ordre} onChange={e => trier(e.target.value)}>
                     <option value="defaut">Ordre par défaut</option><option value="nom">Titre A–Z</option>
+                    {(mobile || ordre === 'type') && <option value="type">Type de morceau</option>}
                     <option value="court">Durée croissante</option><option value="long">Durée décroissante</option>
                   </select>
                 </label>
@@ -436,8 +454,10 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                     onClick={e => { e.stopPropagation(); basculerLecture(m) }}><Lecture active={joue} /></Button.Icon>
                 </Td>
                 <Td>
-                  <button className="nom" title={m.nom} onClick={() => ouvrir(m)}>{m.nom}</button>
-                  <span className="mobile">{m.famille}</span>
+                  <button className="nom" title={m.nom} onClick={() => ouvrir(m)}>
+                    {m.nom}
+                    <span className="mobile">{m.famille}</span>
+                  </button>
                 </Td>
                 <Td className="famille"><i/>{m.famille}</Td>
                 <Td className="dessin"><Motif morceau={m} pas={joue ? pas : pauses.get(m.id)?.position ?? -1}/></Td>

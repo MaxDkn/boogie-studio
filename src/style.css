@@ -220,18 +220,22 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
   nav button span, h2 { display: none }
   .outils { padding-block: 17px }
 }
-@media (max-width: 620px) {
-  .outils { flex-wrap: wrap }
-  .outils h1 { flex: auto }
-  .recherche { width: 100%; order: 2 }
-  .dessin, .famille { display: none }
-  .progression { order: 4; width: 100%; max-width: none }
-  .mobile { display: block; color: var(--secondaire); font-size: 11px }
-  .lecteur { flex-wrap: wrap; gap: 9px; padding: 14px }
-  .travailler { padding: 0 10px; margin-left: auto }
-  .details span { font-size: 10px }
-  .liste .lecture { width: 49px; padding-left: 9px }
-}
+
+[data-mobile=true] :is(aside, .outils, .travailler, .dessin, .famille) { display: none }
+[data-mobile=true] .liste { --entete: 44px }
+[data-mobile=true] .liste th label { height: var(--entete); padding-right: 12px; font-size: 13px }
+[data-mobile=true] .liste .lecture { width: 62px; padding-left: 14px }
+[data-mobile=true] .liste .duree { width: 62px; padding-right: 16px }
+[data-mobile=true] .piste { height: 56px }
+[data-mobile=true] .piste .ecouter { width: 36px; height: 36px }
+[data-mobile=true] .nom { line-height: 1.4; padding-block: 8px; font-size: 14px }
+[data-mobile=true] .mobile { display: block; color: var(--secondaire); font-size: 12px; font-weight: 400 }
+[data-mobile=true] .lecteur { gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)) }
+[data-mobile=true] .details { flex: 1; max-width: none }
+[data-mobile=true] .details span { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+[data-mobile=true] .progression { width: 38%; max-width: 320px; gap: 6px; margin: 0; font-size: 11px }
+[data-mobile=true] .progression span { min-width: 0 }
+[data-mobile=true] .disque { order: 1; width: 44px; height: 44px }
 .depuis-mp3 { border-top: 1px solid var(--separateur); margin-top: 22px; padding-top: 20px }
 .depuis-mp3 h3 { font-size: 15px; font-weight: 600; margin: 0 }
 .depuis-mp3 p { margin: 7px 0 15px }
