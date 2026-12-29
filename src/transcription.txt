@@ -1,24 +1,12 @@
-Transcris le piano du MP3 que je joins pour que je puisse le travailler dans Boogie Studio. Utilise uniquement cet enregistrement. Si je donne des minutages, traite seulement ce passage, sinon prends tout le MP3. Si tu ne peux pas analyser l’audio ou créer des fichiers, dis-le clairement. Ne complète aucun passage manquant.
+À partir du MP3 joint, extrais les motifs de piano à travailler dans Boogie Studio. Si je donne des minutages, limite-toi à ces passages. Sinon, garde la démonstration la plus claire de chaque idée, sans les explications ni les répétitions du professeur.
 
-Fournis deux fichiers téléchargeables séparés pour le même passage, du même début à la même fin. Garde l’enchaînement complet, y compris les reprises jouées. Ne découpe pas le morceau par famille.
+Fais simple. Utilise uniquement ce que tu entends. Ignore les passages trop incertains, sans inventer de notes. Si tu ne peux pas analyser l’audio ou créer les fichiers, dis-le en une phrase et arrête-toi.
 
-1. Partition .musicxml
-Écris du MusicXML 4.0 en UTF-8, racine score-partwise, avec une partie de piano et deux portées. Indique les clés, la tonalité, la mesure, le tempo, les voix, les silences et les liaisons. Répartis les mains selon le jeu entendu. Privilégie une notation lisible. Si tu entends un shuffle, écris les croches régulières et indique « Shuffle » sur la partition.
+Pour chaque motif, fournis deux fichiers téléchargeables avec les mêmes notes et la même répartition entre les mains.
 
-2. Interprétation .mid
-Crée un vrai fichier MIDI standard de type 1, 960 ticks par noire, avec une piste de tempo et de métrique et une piste par main sur deux canaux distincts hors canal 10. Utilise les notes 21 à 108. Garde les nuances de vélocité, les durées, le placement rythmique, les variations de tempo et la pédale CC64 quand elle est audible. Ne quantifie pas le jeu comme la partition. N’ajoute ni accompagnement ni métronome.
+- .musicxml pour la partition de piano sur deux portées
+- .mid pour l’écoute, une piste par main, avec le rythme et les nuances du jeu
 
-3. Classement automatique
-Donne aux fichiers exactement le même nom avant l’extension. Commence le nom par une seule des étiquettes suivantes, suivie d’une espace puis d’un titre court et distinctif.
-[Basses] pour un motif de basse à travailler
-[Accords] pour un jeu essentiellement en accords
-[Riffs] pour un motif répété
-[Licks] pour une courte phrase mélodique
-[Turnarounds] pour une fin de grille qui relance le cycle
-[Mixtes] pour plusieurs idées de familles différentes qui s’enchaînent
-Une basse qui accompagne un riff ne suffit pas à en faire un morceau mixte. Classe selon ce qui est à travailler.
-Exemple de noms valides
-[Mixtes] Boogie du soir.musicxml
-[Mixtes] Boogie du soir.mid
+Donne aux deux fichiers le même nom avant l’extension. Choisis un préfixe parmi [Basses], [Accords], [Riffs], [Licks], [Turnarounds], [Mixtes], puis ajoute un titre court et unique en anglais.
 
-Avant de livrer, rouvre les deux fichiers et vérifie que les hauteurs, l’ordre des attaques, les mesures et la durée concordent, en tenant compte des accords, des notes liées et du décalage expressif. Signale brièvement les mesures incertaines et les vérifications impossibles. N’invente pas de notes pour combler les passages inaudibles.
+Réponds uniquement avec les fichiers et leurs minutages, sans rapport ni code.

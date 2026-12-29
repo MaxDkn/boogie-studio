@@ -79,6 +79,7 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
   const { mode, position, jouees, depart } = etat
   const lecture = mode === 'ecoute'
   const apprendre = mode === 'apprentissage'
+  const actionLecture = lecture ? 'Pause' : depart ? 'Reprendre' : 'Écouter'
   const mesure = etapes[position].mesure
   const touches = apprendre ? attendues(position).filter(n => !jouees.includes(n.hauteur))
     : lecture ? etat.touches ?? [] : etapes[position].notes.concat(
@@ -152,16 +153,16 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
   return <div className="studio">
     <main aria-label={morceau.nom}>
       <header className="navigation">
-        <Button variant="ghost" size="sm" className="retour" onClick={revenir} autoFocus>
-          <ChevronLeft size={16} /> Bibliothèque
+        <Button variant="ghost" size="sm" className="retour" title="Bibliothèque" onClick={revenir} autoFocus>
+          <ChevronLeft size={16} /><span>Bibliothèque</span>
         </Button>
         <div className="commandes">
-          <Button size="sm" variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={basculerLecture}>
+          <Button size="sm" variant={lecture ? "primary" : "default"} aria-pressed={lecture} title={actionLecture} onClick={basculerLecture}>
             {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
-            {lecture ? 'Pause' : depart ? 'Reprendre' : 'Écouter'}
+            <span>{actionLecture}</span>
           </Button>
           <Button size="sm" variant={apprendre ? "primary" : "default"} aria-pressed={apprendre} title={apprendre ? "Mettre l’apprentissage en pause" : "Apprendre à partir de la note sélectionnée"} onClick={basculerApprentissage}>
-            {apprendre ? <Pause size={15} fill="currentColor"/> : <Piano size={16} />}Apprendre
+            {apprendre ? <Pause size={15} fill="currentColor"/> : <Piano size={16} />}<span>Apprendre</span>
           </Button>
         </div>
         <input aria-label="Aller à la mesure" type="range" min="1" max={mesures.length}
