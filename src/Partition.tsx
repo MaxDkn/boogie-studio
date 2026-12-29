@@ -80,14 +80,14 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
     <path d={`M${largeur} 40V163`} stroke="currentColor" strokeWidth="1.4" />
     {groupes.map((g,k) => {
       const p = debut+k, x = abscisse(k), actif = p === position
-      const repere = marqueurs.indexOf(p)
+      const repere = marqueurs.includes(p)
       const barre = mesures[g.mesure].premiere === p
       const bord = k === 0 ? 93 : (abscisse(k-1)+x)/2
       const suivant = k+1 === groupes.length ? largeur : (abscisse(k+1)+x)/2
       return <g key={p}>
         {barre && k > 0 && <path d={`M${bord} 40V163`} stroke="currentColor" />}
         {(barre || !k) && <text x={k ? bord : 18} y={haut+23} fontSize="12" fill="#797974">{g.mesure+1}</text>}
-        {actif && <rect x={x-13} y={haut+8} width="26" height={bas-haut-18} fill="var(--bleu)" opacity=".09" rx="5" />}
+        {actif && <rect x={x-13} y={haut+8} width="26" height={bas-haut-18} fill="var(--bleu)" opacity=".09" rx="13" />}
         {[true,false].map(gauche => {
           const accord = g.notes.filter(n => n.gauche === gauche).sort((a,b) => a.hauteur - b.hauteur)
           if (!accord.length) return null
@@ -106,10 +106,9 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
               creuse={n.noires >= 1.65} x={x+(j && ys[j-1]-ys[j] < 9 ? direction*10 : 0)} />)}
           </g>
         })}
-        {repere >= 0 && <g className="repere-midi" transform={`translate(${x} ${haut+14})`}>
+        {repere && <g className="repere-midi" transform={`translate(${x} ${haut+14})`}>
           <path d={`M0 9V${bas-haut-24}`} stroke="currentColor" opacity=".48" />
-          <circle r="10" fill="currentColor" />
-          <text y="4" fontSize="13" textAnchor="middle" fill="white" fontWeight="600">{'AB'[repere]}</text>
+          <path d="M-8 -4H8L0 8Z" fill="currentColor" />
         </g>}
         <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" cursor="pointer"
           onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }} />

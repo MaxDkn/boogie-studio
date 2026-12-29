@@ -5,7 +5,11 @@ export type Reperage = { marqueurs: number[], marquer: (p:number) => void }
 
 export function basculerMarqueur(points:number[], p:number) {
   if (points.includes(p)) return points.filter(n => n !== p)
-  if (points.length === 2) return points
+  if (points.length === 2) {
+    const [debut, fin] = points
+    // À égale distance, conserver le début de la boucle.
+    return Math.abs(p-debut) < Math.abs(p-fin) ? [p, fin] : [debut, p]
+  }
   return [...points, p].sort((a,b) => a-b)
 }
 

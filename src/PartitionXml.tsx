@@ -11,7 +11,7 @@ export default function PartitionXml({morceau,position,deplacer,apprendre,format
   const zone = useRef<HTMLDivElement>(null)
   const [partition,afficher] = useState<Partition>()
   const [erreur,signaler] = useState(false)
-  const [balises, placer] = useState<{x:number,y:number,i:number}[]>([])
+  const [balises, placer] = useState<{x:number,y:number,p:number}[]>([])
   useEffect(() => {
     let fini = false
     let liberer = () => {}
@@ -53,12 +53,12 @@ export default function PartitionXml({morceau,position,deplacer,apprendre,format
     if (!cadre || !partition || !marqueurs.length) { placer([]); return }
     const ajuster = () => {
       const origine = cadre.parentElement!.getBoundingClientRect()
-      placer(marqueurs.flatMap((p,i) => {
+      placer(marqueurs.flatMap(p => {
         const note = partition.points[p].map(({id}) => elements.current.get(id)).find(Boolean)
         if (!note) return []
         const tete = (note.querySelector('.notehead') ?? note).getBoundingClientRect()
         const portee = (note.closest('.staff') ?? note).getBoundingClientRect()
-        return [{x:tete.left + tete.width/2 - origine.left, y:Math.max(1,portee.top-origine.top-22), i}]
+        return [{x:tete.left + tete.width/2 - origine.left, y:Math.max(1,portee.top-origine.top-22), p}]
       }))
     }
     ajuster()
@@ -94,9 +94,9 @@ export default function PartitionXml({morceau,position,deplacer,apprendre,format
       aria-label={'Partition MusicXML, page '+page}
       onClick={e => viser(e)}
       onContextMenu={e => { e.preventDefault(); viser(e,true) }} />
-    {balises.map(({x,y,i}) => <button key={i} className="repere-xml"
-      aria-label={'Marqueur '+ 'AB'[i]} style={{left:x,top:y}}
-      onClick={() => deplacer(marqueurs[i])}
-      onContextMenu={e => { e.preventDefault(); marquer(marqueurs[i]) }}>{'AB'[i]}</button>)}
+    {balises.map(({x,y,p}) => <button key={p} className="repere-xml"
+      aria-label={`Marqueur, mesure ${morceau.jeu.etapes[p].mesure+1}`} style={{left:x,top:y}}
+      onClick={() => deplacer(p)}
+      onContextMenu={e => { e.preventDefault(); marquer(p) }} />)}
   </>
 }

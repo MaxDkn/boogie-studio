@@ -15,10 +15,19 @@ test('Deux repères au maximum, triés et retirés au même endroit', () => {
   const b = basculerMarqueur([], 3)
   const ab = basculerMarqueur(b, 1)
   assert.deepEqual(ab, [1,3])
-  assert.equal(basculerMarqueur(ab,2), ab)
   assert.deepEqual(basculerMarqueur(ab,1), [3])
   assert.deepEqual(basculerMarqueur(ab,3), [1])
   assert.deepEqual(basculerMarqueur(b,3), [])
+})
+
+test('Un troisième clic droit déplace le repère le plus proche dans la partition', () => {
+  const boucle = [4,10]
+  assert.deepEqual(basculerMarqueur(boucle,2), [2,10])
+  assert.deepEqual(basculerMarqueur(boucle,6), [6,10])
+  assert.deepEqual(basculerMarqueur(boucle,7), [4,7])
+  assert.deepEqual(basculerMarqueur(boucle,8), [4,8])
+  assert.deepEqual(basculerMarqueur(boucle,12), [4,12])
+  assert.deepEqual(boucle, [4,10])
 })
 
 test('La pause conserve la fraction de seconde et un saut remplace la position', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { formatEcran, formatStandard, type Morceau, type Note } from './jeu'
 import { basculerMarqueur, suiteApprentissage, type Curseur, type Reperage } from './lecture'
 import { connecter, ecouter, sonner } from './piano'
@@ -9,7 +9,7 @@ import { prechargerVerovio } from './musicxml'
 import Clavier from './Clavier'
 
 import { Button } from '@pikoloo/darwin-ui/button'
-import { ChevronLeft, Piano, Play, Pause, Repeat2 } from 'lucide-react'
+import { ChevronLeft, Piano, Play, Pause } from 'lucide-react'
 
 type Etat = {
   mode: 'repos' | 'ecoute' | 'apprentissage' | 'termine'
@@ -129,7 +129,6 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
 
   function marquer(p:number) {
     const nouveaux = basculerMarqueur(marqueurs, p)
-    if (nouveaux === marqueurs) return
     placer(nouveaux)
     if (nouveaux.length === 2 && (position < nouveaux[0] || position > nouveaux[1])) {
       deplacer(nouveaux[0])
@@ -156,29 +155,22 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
         <Button variant="ghost" size="sm" className="retour" onClick={revenir} autoFocus>
           <ChevronLeft size={16} /> Bibliothèque
         </Button>
-        <input aria-label="Aller à la mesure" type="range" min="1" max={mesures.length}
-          value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
-        <span>{mesure + 1} / {mesures.length}</span>
-        {marqueurs.length > 0 && <div className="bornes" role="group" aria-label="Marqueurs">
-          {marqueurs.length === 2 && <Repeat2 size={16} aria-label="Boucle active" />}
-          {marqueurs.map((p,i) => <button key={p}
-            title="Aller au marqueur · Clic droit pour le retirer"
-            onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); marquer(p) }}>
-            {'AB'[i]} · {etapes[p].mesure+1}
-          </button>)}
-        </div>}
-      </header>
-      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} marqueurs={marqueurs} marquer={marquer} />
-      <footer>
         <div className="commandes">
-          <Button variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={basculerLecture}>
+          <Button size="sm" variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={basculerLecture}>
             {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
             {lecture ? 'Pause' : depart ? 'Reprendre' : 'Écouter'}
           </Button>
-          <Button variant={apprendre ? "primary" : "default"} aria-pressed={apprendre} title={apprendre ? "Mettre l’apprentissage en pause" : "Apprendre à partir de la note sélectionnée"} onClick={basculerApprentissage}>
+          <Button size="sm" variant={apprendre ? "primary" : "default"} aria-pressed={apprendre} title={apprendre ? "Mettre l’apprentissage en pause" : "Apprendre à partir de la note sélectionnée"} onClick={basculerApprentissage}>
             {apprendre ? <Pause size={15} fill="currentColor"/> : <Piano size={16} />}Apprendre
           </Button>
         </div>
+        <input aria-label="Aller à la mesure" type="range" min="1" max={mesures.length}
+          style={{'--avance': (100 * mesure / Math.max(1, mesures.length-1)) + '%'} as CSSProperties}
+          value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
+        <span>{mesure + 1} / {mesures.length}</span>
+      </header>
+      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} marqueurs={marqueurs} marquer={marquer} />
+      <footer>
         {mode === 'termine' && <small role="status">Bloc terminé</small>}
         {apprendre && sansMidi && <small role="status">MIDI indisponible · Utilise le clavier à l’écran</small>}
         {erreur && <small role="alert">{erreur}</small>}
