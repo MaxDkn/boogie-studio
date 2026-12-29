@@ -1,12 +1,18 @@
-À partir du MP3 joint, extrais les motifs de piano à travailler dans Boogie Studio. Si je donne des minutages, limite-toi à ces passages. Sinon, garde la démonstration la plus claire de chaque idée, sans les explications ni les répétitions du professeur.
+Extrais les motifs de piano du MP3 joint pour Boogie Studio. Respecte mes minutages éventuels. Sinon, garde la démonstration la plus claire de chaque idée, sans paroles ni répétitions pédagogiques.
 
-Fais simple. Utilise uniquement ce que tu entends. Ignore les passages trop incertains, sans inventer de notes. Si tu ne peux pas analyser l’audio ou créer les fichiers, dis-le en une phrase et arrête-toi.
+Utilise uniquement cet audio. Ignore les passages incertains sans inventer de notes. Si tu ne peux pas analyser le MP3 ou créer les fichiers, dis-le et arrête-toi.
 
-Pour chaque motif, fournis deux fichiers téléchargeables avec les mêmes notes et la même répartition entre les mains.
+Pour chaque motif, fournis deux fichiers téléchargeables avec les mêmes notes, mains et limites.
 
-- .musicxml pour la partition de piano sur deux portées
-- .mid pour l’écoute, une piste par main, avec le rythme et les nuances du jeu
+.musicxml — Présentation de Baseline
 
-Donne aux deux fichiers le même nom avant l’extension. Choisis un préfixe parmi [Basses], [Accords], [Riffs], [Licks], [Turnarounds], [Mixtes], puis ajoute un titre court et unique en anglais.
+- MusicXML 4.0 score-partwise, une partie Piano à deux portées. Main droite en clé de sol (voix 1), puis <backup> et main gauche en clé de fa (voix 2). Laisse l’application gérer la mise en page.
+- En 4/4, groupe les croches continues par quatre à gauche (une ligature par demi-mesure) et par deux à droite (une par temps). Utilise <beam> avec begin, continue et end. Respecte silences, syncopes et anacrouses.
+- Affiche les accords identifiables au-dessus de chaque mesure et à chaque changement avec <harmony>, sans ajouter de notes.
+- Tempo dans <sound> sans métronome visible. En cas de shuffle ou de swing, note des croches régulières et indique « Shuffle » ou « Swing » une fois au début. Aucune mention pour un jeu droit.
 
-Réponds uniquement avec les fichiers et leurs minutages, sans rapport ni code.
+.mid — Une piste par main. Conserve le tempo, le rythme réellement joué et les nuances.
+
+Nomme les deux fichiers à l’identique avant l’extension. Choisis un préfixe [Basses], [Accords], [Riffs], [Licks], [Turnarounds] ou [Mixtes], suivi d’un titre anglais court et unique.
+
+Réponds uniquement avec les fichiers et leurs minutages.
