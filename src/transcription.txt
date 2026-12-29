@@ -8,7 +8,11 @@ Structure obligatoire
 - Durée libre par tours complets de 12 mesures (12, 24, 36, 48…). Répète exactement cette grille en do, en 4/4, un accord par mesure.
 C7 C7 C7 C7 | F7 F7 C7 C7 | G7 F7 C7 G7
 - Intègre les levées et le turnaround à la grille. Aucune mesure 0, introduction ou fin supplémentaire. Le dernier G7 doit ramener naturellement au premier C7.
-- Main gauche Baseline à chaque mesure, sauf demande contraire. Huit croches à 0, 0, 9, 0, 7, 0, 9, 7 demi-tons au-dessus de la fondamentale (MIDI C7 = 48, F7 = 53, G7 = 55).
+
+Main gauche — Écoute chaque passage du MP3 et applique la même règle au MIDI et à la partition.
+- Remplace toute basse classique de boogie par ma Baseline. Utilise-la aussi par défaut pour les passages que tu ajoutes.
+- Si la main gauche joue des accords ou un motif distinctif, conserve le jeu original, y compris les renversements, le rythme et les silences. Transpose uniquement si la grille l’exige. Ne superpose pas ma Baseline. Reprends-la dès que la basse classique revient.
+- Ma Baseline comporte huit croches par mesure à 0, 0, 9, 0, 7, 0, 9, 7 demi-tons au-dessus de la fondamentale (MIDI C7 = 48, F7 = 53, G7 = 55).
 
 Partition .musicxml — Reprends la sobriété de Baseline.
 - MusicXML 4.0 score-partwise, une partie Piano à deux portées. Clé de sol (voix 1), <backup> de quatre temps, clé de fa (voix 2). Groupe les croches continues avec <beam> par quatre à gauche et par deux à droite.
