@@ -24,4 +24,5 @@ out.txt
 # Dossiers de travail internes à la bibliothèque
 /tracks/.import-*/
 /tracks/.rename-*
+/tracks/.trash/
 /Morceaux/

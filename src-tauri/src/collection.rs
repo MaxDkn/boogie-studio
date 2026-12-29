@@ -28,6 +28,8 @@ pub struct Fiche {
     nom: String,
     famille: String,
     origine: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    favorite: Option<bool>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     midi: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -208,7 +210,14 @@ fn lire(root: &Path) -> Resultat<(Vec<Fiche>, Vec<String>)> {
                     continue;
                 }
                 match read_track(&path, famille, true) {
-                    Ok(f) if f.origine != "catalogue" && ids.insert(f.id.clone()) => lot.push(f),
+                    Ok(f)
+                        if f.origine != "catalogue"
+                            && dossier(root, &f).is_ok()
+                            && !root.join(".trash").join(&f.id).exists()
+                            && ids.insert(f.id.clone()) =>
+                    {
+                        lot.push(f)
+                    }
                     Ok(_) => (),
                     Err(e) => alertes.push(format!("{} — {}", path.display(), e)),
                 }
@@ -272,7 +281,16 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
             }
             let dir = tmp.join(&f.id);
             fs::create_dir(&dir).map_err(erreur)?;
+            let mut info = f.clone();
             if let Some(ancienne) = &ancienne {
+                // Un changement de famille ou un complément de partition conserve le favori.
+                let metadata = ancienne.join("metadata.json");
+                let previous: Fiche =
+                    serde_json::from_slice(&fs::read(metadata).map_err(erreur)?).map_err(erreur)?;
+                if previous.id != f.id {
+                    return Err("Le dossier a changé.".into());
+                }
+                info.favorite = previous.favorite;
                 let finder = ancienne.join(".DS_Store");
                 if finder.is_file() {
                     fs::copy(finder, dir.join(".DS_Store")).map_err(erreur)?;
@@ -286,7 +304,6 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
             if !f.xml.is_empty() {
                 fs::write(dir.join("score.musicxml"), &f.xml).map_err(erreur)?;
             }
-            let mut info = f.clone();
             info.midi.clear();
             info.xml.clear();
             fs::write(
@@ -327,11 +344,19 @@ fn ecrire(root: &Path, fiches: &[Fiche]) -> Resultat<()> {
     Ok(())
 }
 
-// Seul le titre change. Déplacer le dossier préserve les originaux et les
-// éventuels fichiers ajoutés manuellement à côté du MIDI.
-fn rename_on_disk(root: &Path, id: &str, previous: &str, title: &str) -> Resultat<()> {
+enum Edit<'a> {
+    Rename(&'a str),
+    Favorite(bool),
+    Delete,
+}
+
+// Chercher par identifiant et vérifier le titre et le dossier avant toute modification.
+fn edit_track(root: &Path, id: &str, previous: &str, action: Edit<'_>) -> Resultat<()> {
     use std::io::Write;
-    let title = title.trim();
+    let title = match action {
+        Edit::Rename(name) => name.trim(),
+        _ => previous,
+    };
     if title.is_empty() || title.chars().count() > 255 || title.chars().any(char::is_control) {
         return Err("Titre invalide.".into());
     }
@@ -347,9 +372,10 @@ fn rename_on_disk(root: &Path, id: &str, previous: &str, title: &str) -> Resulta
             let mut data: serde_json::Value =
                 serde_json::from_slice(&fs::read(&metadata).map_err(erreur)?).map_err(erreur)?;
             if data["id"] != id {
-                if data["nom"]
-                    .as_str()
-                    .is_some_and(|n| n.trim().to_lowercase() == title.to_lowercase())
+                if matches!(action, Edit::Rename(_))
+                    && data["nom"]
+                        .as_str()
+                        .is_some_and(|n| n.trim().to_lowercase() == title.to_lowercase())
                 {
                     return Err("Un morceau porte déjà ce titre.".into());
                 }
@@ -358,10 +384,16 @@ fn rename_on_disk(root: &Path, id: &str, previous: &str, title: &str) -> Resulta
             let mut track: Fiche = serde_json::from_value(data.clone()).map_err(erreur)?;
             track.famille = family.into();
             if found.is_some() || track.nom != previous || dossier(root, &track)? != path {
-                return Err("La bibliothèque a changé. Recharge-la avant de renommer.".into());
+                return Err("La bibliothèque a changé. Recharge-la avant de continuer.".into());
             }
-            track.nom = title.into();
-            data["nom"] = title.into();
+            match action {
+                Edit::Rename(_) => {
+                    track.nom = title.into();
+                    data["nom"] = title.into();
+                }
+                Edit::Favorite(value) => data["favorite"] = value.into(),
+                Edit::Delete => (),
+            }
             let target = dossier(root, &track)?;
             found = Some((
                 path,
@@ -371,6 +403,30 @@ fn rename_on_disk(root: &Path, id: &str, previous: &str, title: &str) -> Resulta
         }
     }
     let (source, target, mut data) = found.ok_or("Morceau introuvable dans tracks/.")?;
+    if matches!(action, Edit::Delete) {
+        // Déplacement atomique sur le même volume, sans effacer les fichiers.
+        let trash = root.join(".trash");
+        let archive = trash.join(id);
+        for dir in [&trash, &archive] {
+            if dir.is_symlink() {
+                return Err("Corbeille invalide.".into());
+            }
+            fs::create_dir_all(dir).map_err(erreur)?;
+        }
+        let date = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(erreur)?
+            .as_nanos();
+        let backup = archive.join(date.to_string());
+        fs::create_dir(&backup).map_err(erreur)?;
+        let destination = backup.join(source.file_name().unwrap());
+        if let Err(e) = fs::rename(source, destination) {
+            let _ = fs::remove_dir(backup);
+            let _ = fs::remove_dir(archive);
+            return Err(erreur(e));
+        }
+        return Ok(());
+    }
     if source != target && (target.try_exists().map_err(erreur)? || target.is_symlink()) {
         return Err("Le dossier de destination existe déjà.".into());
     }
@@ -409,7 +465,24 @@ pub fn rename_track(
     title: String,
 ) -> Resultat<()> {
     let _acces = ACCES.lock().map_err(erreur)?;
-    rename_on_disk(&tracks(&app)?, &id, &previous, &title)
+    edit_track(&tracks(&app)?, &id, &previous, Edit::Rename(&title))
+}
+
+#[tauri::command]
+pub fn set_favorite(
+    app: tauri::AppHandle,
+    id: String,
+    previous: String,
+    favorite: bool,
+) -> Resultat<()> {
+    let _acces = ACCES.lock().map_err(erreur)?;
+    edit_track(&tracks(&app)?, &id, &previous, Edit::Favorite(favorite))
+}
+
+#[tauri::command]
+pub fn delete_track(app: tauri::AppHandle, id: String, previous: String) -> Resultat<()> {
+    let _acces = ACCES.lock().map_err(erreur)?;
+    edit_track(&tracks(&app)?, &id, &previous, Edit::Delete)
 }
 
 #[tauri::command]
@@ -455,6 +528,7 @@ fn classe_et_recharge_sans_perdre_le_midi() {
         nom: "Étude / 1".into(),
         famille: "Riffs".into(),
         origine: "paire".into(),
+        favorite: None,
         midi: STANDARD.encode(b"MThd-test"),
         xml: "<score-partwise/>".into(),
     };
@@ -466,6 +540,7 @@ fn classe_et_recharge_sans_perdre_le_midi() {
         fiche.xml
     );
     fs::write(avant.join(".DS_Store"), b"finder").unwrap();
+    edit_track(&root, "abc", &fiche.nom, Edit::Favorite(true)).unwrap();
     fiche.famille = "Licks".into();
     let mut invalide = fiche.clone();
     invalide.id = "../a".into();
@@ -477,6 +552,7 @@ fn classe_et_recharge_sans_perdre_le_midi() {
     assert!(alertes.is_empty());
     assert_eq!(lot.len(), 1);
     assert_eq!(lot[0].famille, "Licks");
+    assert_eq!(lot[0].favorite, Some(true));
     assert_eq!(lot[0].midi, fiche.midi);
     assert_eq!(lot[0].xml, fiche.xml);
     fiche.famille = "Mixtes".into();
@@ -530,6 +606,21 @@ fn migrate_project_imports_without_overwriting_edits() {
     assert!(!dest.exists());
     assert!(root.join("bass/roll-in-c--abc/track.mid").exists());
     assert_eq!(lire(&root).unwrap().0.len(), 1);
+    assert!(edit_track(&root, "abc", "Outdated", Edit::Delete).is_err());
+    edit_track(&root, "abc", "Roll in C", Edit::Delete).unwrap();
+    assert!(!root.join("bass/roll-in-c--abc").exists());
+    assert!(lire(&root).unwrap().0.is_empty());
+    assert!(old.join("interpretation.mid").exists());
+    let saved = fs::read_dir(root.join(".trash/abc"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(
+        fs::read(saved.join("roll-in-c--abc/track.mid")).unwrap(),
+        b"MThd-test"
+    );
     fs::remove_dir_all(tmp).unwrap();
 }
 
@@ -542,6 +633,7 @@ fn rename_preserves_files_and_rejects_conflicts() {
         nom: "Blue".into(),
         famille: "Riffs".into(),
         origine: "paire".into(),
+        favorite: None,
         midi: STANDARD.encode(b"MThd-test"),
         xml: "<score-partwise/>".into(),
     };
@@ -556,18 +648,24 @@ fn rename_preserves_files_and_rejects_conflicts() {
     let before = dossier(&root, &track).unwrap();
     fs::write(before.join("notes.txt"), b"extra").unwrap();
     for invalid in ["  ", "shuffle EN DO", "bad\nname"] {
-        assert!(rename_on_disk(&root, "abc", "Blue", invalid).is_err());
+        assert!(edit_track(&root, "abc", "Blue", Edit::Rename(invalid)).is_err());
     }
     let after = root.join("riffs/slow-roll--abc");
     fs::create_dir(&after).unwrap();
-    assert!(rename_on_disk(&root, "abc", "Blue", "Slow Roll").is_err());
+    assert!(edit_track(&root, "abc", "Blue", Edit::Rename("Slow Roll")).is_err());
     fs::remove_dir(&after).unwrap();
-    assert!(rename_on_disk(&root, "abc", "Outdated", "Slow Roll").is_err());
-    rename_on_disk(&root, "abc", "Blue", "Slow Roll").unwrap();
+    assert!(edit_track(&root, "abc", "Outdated", Edit::Rename("Slow Roll")).is_err());
+    edit_track(&root, "abc", "Blue", Edit::Rename("Slow Roll")).unwrap();
     assert!(!before.exists());
     assert_eq!(fs::read(after.join("notes.txt")).unwrap(), b"extra");
-    rename_on_disk(&root, "abc", "Slow Roll", "Slow Roll!").unwrap();
-    rename_on_disk(&root, "studio-basse", "Shuffle en do", "Bass in C").unwrap();
+    edit_track(&root, "abc", "Slow Roll", Edit::Rename("Slow Roll!")).unwrap();
+    edit_track(
+        &root,
+        "studio-basse",
+        "Shuffle en do",
+        Edit::Rename("Bass in C"),
+    )
+    .unwrap();
     assert!(!bass.exists());
     assert!(root
         .join("bass/bass-in-c--studio-basse/metadata.json")
@@ -577,6 +675,19 @@ fn rename_preserves_files_and_rejects_conflicts() {
     assert_eq!(tracks.len(), 2);
     let renamed = tracks.iter().find(|f| f.id == "abc").unwrap();
     assert_eq!(renamed.nom, "Slow Roll!");
+    edit_track(&root, "studio-basse", "Bass in C", Edit::Favorite(true)).unwrap();
+    assert_eq!(
+        lire(&root)
+            .unwrap()
+            .0
+            .iter()
+            .find(|f| f.id == "studio-basse")
+            .unwrap()
+            .favorite,
+        Some(true)
+    );
+    edit_track(&root, "studio-basse", "Bass in C", Edit::Delete).unwrap();
+    assert_eq!(lire(&root).unwrap().0.len(), 1);
     assert_eq!(renamed.midi, track.midi);
     assert_eq!(renamed.xml, track.xml);
     assert_eq!(

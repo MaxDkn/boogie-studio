@@ -3,7 +3,7 @@ import { type Morceau, type Fiche } from './jeu'
 import { ouvrirMidi } from './midi'
 import { convertir } from './convertir'
 import { graver, lirePartition } from './musicxml'
-import { lire, sauver } from './stockage'
+import { lire, sauver, migrateFavorites } from './stockage'
 
 import { normaliser, identifier, indication, reunir, estimer } from './classement'
 export { normaliser } from './classement'
@@ -55,6 +55,11 @@ export async function initialiser(grille:string[]) {
     avertissements.push(...alertes)
   } catch (e) { avertissements.push(String(e)) }
 
+  if (dansProjet) {
+    try { await migrateFavorites(sauvegardes) }
+    catch { avertissements.push('Impossible de reprendre les anciens favoris. Réessaie au prochain lancement.') }
+  }
+
   let shared:Fiche[] = []
   if (!dansProjet) {
     try { shared = (await import('virtual:tracks')).default }
@@ -63,8 +68,9 @@ export async function initialiser(grille:string[]) {
 
   // Le dossier de la basse fournit le titre, la grille fournit les notes.
   const bass = [...sauvegardes,...shared].find(f=>f.id==='studio-basse' && f.origine==='catalogue')
-  const etudes = catalogue(grille).map(e => reconstruire(
-    convertir({...e,nom:bass?.nom ?? e.nom},'studio-basse','catalogue')))
+  const etudes = bass ? catalogue(grille).map(e => reconstruire({
+    ...convertir({...e,nom:bass.nom},bass.id,'catalogue'), favorite:bass.favorite
+  })) : []
   const imports:Morceau[] = []
   const titres = new Set(etudes.map(m=>normaliser(m.nom)))
   function charger(f:Fiche, destination:Morceau[]) {

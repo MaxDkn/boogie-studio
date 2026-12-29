@@ -20,7 +20,7 @@ export type Etape = { debut: number, mesure: number, notes: Note[] }
 export type Jeu = { etapes: Etape[], duree: number }
 export type MesureMidi = { debut: number, fin: number, signature: string, premiere: number }
 export type Fiche = {
-  id: string, nom: string, famille: Famille, midi: string, xml?: string,
+  id: string, nom: string, famille: Famille, midi: string, xml?: string, favorite?: boolean,
   origine: 'catalogue' | 'json' | 'midi' | 'xml' | 'paire'
 }
 export type PisteMidi = Fiche & { mesures: MesureMidi[], jeu: Jeu }

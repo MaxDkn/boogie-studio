@@ -27,12 +27,13 @@ export function readTracks(racine: string): Fiche[] {
       }
       const infos = lire('metadata.json')
       if (!infos) continue
-      const { id, nom, origine } = JSON.parse(infos.toString('utf8'))
+      const { id, nom, origine, favorite } = JSON.parse(infos.toString('utf8'))
+      const flags = typeof favorite === 'boolean' ? {favorite} : {}
       if (origine === 'catalogue') {
         if (id === 'studio-basse' && famille === 'Basses' && typeof nom === 'string' && nom.trim()) {
           if (ids.has(id)) throw Error('Basse intégrée en double dans ' + dir)
           ids.add(id)
-          contenu.push({id,nom,origine,famille,midi:''})
+          contenu.push({id,nom,origine,famille,midi:'',...flags})
         }
         continue
       }
@@ -44,7 +45,7 @@ export function readTracks(racine: string): Fiche[] {
         throw Error('Morceau incomplet ou identifiant en double dans ' + dir)
       }
       ids.add(id)
-      contenu.push({ id, nom, origine, famille, midi:son.toString('base64'), xml })
+      contenu.push({ id, nom, origine, famille, midi:son.toString('base64'), xml, ...flags })
     }
   }
   return contenu

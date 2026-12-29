@@ -298,3 +298,9 @@ dialog .formats { font-size:12px; color:var(--secondaire); margin-top:12px }
     clip-path: inset(50%); white-space: nowrap;
   }
 }
+
+.menu-piste .supprimer { color: #b4232e }
+.menu-piste .supprimer:is(:hover, :focus-visible) { color: #a51620; background: #fff0ef }
+.rename .supprimer { background: #c62834; color: white; border-color: transparent }
+.rename .supprimer:hover { background: #ac1c29 }
+.rename h1 { overflow-wrap: anywhere }

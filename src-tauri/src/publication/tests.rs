@@ -199,3 +199,26 @@ fn rejects_divergent_remote_without_moving_local_head() {
     assert_eq!(read(&remote, &["rev-parse", "main"]).unwrap(), other);
     assert_eq!(preview(root).unwrap().revision, p.revision);
 }
+
+#[test]
+fn publishes_favorites_and_deletions_without_trash() {
+    let project = init();
+    let root = &project.0;
+    let path = "tracks/bass/old--bass/metadata.json";
+    save(root, path, r#"{"id":"bass","nom":"Old","favorite":true}"#);
+    save(root, "tracks/.trash/gone/1/metadata.json", "private");
+    fs::remove_dir_all(root.join("tracks/licks/gone")).unwrap();
+    let changes = preview(root).unwrap();
+    assert_eq!(
+        changes.changes.iter().map(|c| c.label).collect::<Vec<_>>(),
+        ["Favori +", "Suppression"]
+    );
+    publish(root, &changes.repo, &changes.revision).unwrap();
+    assert!(read(root, &["show", &format!("origin/main:{path}")])
+        .unwrap()
+        .contains("\"favorite\":true"));
+    let files = read(root, &["ls-tree", "-r", "--name-only", "origin/main"]).unwrap();
+    assert!(!files.contains("gone"));
+    save(root, path, r#"{"id":"bass","nom":"Old","favorite":false}"#);
+    assert_eq!(preview(root).unwrap().changes[0].label, "Favori −");
+}

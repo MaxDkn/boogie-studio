@@ -15,8 +15,8 @@ const libelles = {
   deploiement:'Publication…', public:'À jour', erreur:'Vérifier',
 }
 
-export default function Publication({ etudes, imports, disabled }: {
-  etudes: Morceau[], imports: Morceau[], disabled: boolean
+export default function Publication({ etudes, imports, favoris, disabled }: {
+  etudes: Morceau[], imports: Morceau[], favoris:string[], disabled: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [apercu, afficher] = useState<Apercu>()
@@ -69,7 +69,7 @@ export default function Publication({ etudes, imports, disabled }: {
       window.clearTimeout(timer)
       window.removeEventListener('focus', rafraichir)
     }
-  }, [etudes, imports, actualisation])
+  }, [etudes, imports, favoris, actualisation])
 
   async function publier() {
     if (!apercu || etat !== 'pret') return

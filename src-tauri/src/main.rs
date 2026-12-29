@@ -19,6 +19,8 @@ fn main() {
             collection::lire_collection,
             collection::classer,
             collection::rename_track,
+            collection::delete_track,
+            collection::set_favorite,
             collection::montrer_dossier,
             publication::publication_preview,
             publication::publish_library,

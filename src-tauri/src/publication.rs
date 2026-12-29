@@ -177,9 +177,17 @@ fn snapshot(root: &Path, head: &str, paths: &[String]) -> Resultat<String> {
 struct Metadata {
     id: String,
     nom: String,
+    #[serde(default)]
+    favorite: bool,
+    #[serde(skip)]
+    folder: String,
 }
 
-fn titles(root: &Path, tree: &str, folders: &BTreeSet<&str>) -> Resultat<BTreeMap<String, String>> {
+fn titles(
+    root: &Path,
+    tree: &str,
+    folders: &BTreeSet<&str>,
+) -> Resultat<BTreeMap<String, Metadata>> {
     let files = read(
         root,
         &["ls-tree", "-r", "--name-only", "-z", tree, "--", "tracks"],
@@ -198,9 +206,10 @@ fn titles(root: &Path, tree: &str, folders: &BTreeSet<&str>) -> Resultat<BTreeMa
             continue;
         }
         let text = read(root, &["show", &format!("{tree}:{meta}")])?;
-        let m: Metadata =
+        let mut m: Metadata =
             serde_json::from_str(&text).map_err(|_| format!("Fichier illisible — {meta}"))?;
-        if m.nom.trim().is_empty() || titles.insert(m.id, m.nom).is_some() {
+        m.folder = folder.to_string();
+        if m.nom.trim().is_empty() || titles.insert(m.id.clone(), m).is_some() {
             return Err("Titre manquant ou identifiant en double.".into());
         }
     }
@@ -257,26 +266,48 @@ fn preview(root: &Path) -> Resultat<Preview> {
         .collect();
     let mut before = titles(root, &head, &folders)?;
     let after = titles(root, &tree, &folders)?;
-    for (id, title) in after {
-        changes.push(match before.remove(&id) {
-            None => Change {
+    for (id, track) in after {
+        let old = before.remove(&id);
+        let title = track.nom;
+        let favorite_changed = old.as_ref().is_some_and(|m| m.favorite) != track.favorite;
+        if let Some(previous) = old {
+            if previous.nom != title {
+                changes.push(Change {
+                    label: "Renommage",
+                    title: format!("{} → {title}", previous.nom),
+                });
+            } else if !favorite_changed
+                || previous.folder != track.folder
+                || ["track.mid", "score.musicxml"]
+                    .iter()
+                    .any(|name| paths.contains(&format!("{}/{name}", track.folder)))
+            {
+                changes.push(Change {
+                    label: "Modification",
+                    title: title.clone(),
+                });
+            }
+        } else {
+            changes.push(Change {
                 label: "Ajout",
+                title: title.clone(),
+            });
+        }
+        if favorite_changed {
+            changes.push(Change {
+                label: if track.favorite {
+                    "Favori +"
+                } else {
+                    "Favori −"
+                },
                 title,
-            },
-            Some(old) if old != title => Change {
-                label: "Renommage",
-                title: format!("{old} → {title}"),
-            },
-            _ => Change {
-                label: "Modification",
-                title,
-            },
-        });
+            });
+        }
     }
-    for title in before.into_values() {
+    for track in before.into_values() {
         changes.push(Change {
             label: "Suppression",
-            title,
+            title: track.nom,
         });
     }
     if paths.iter().any(|p| p == "grille.json") {
