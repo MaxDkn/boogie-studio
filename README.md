@@ -1,33 +1,111 @@
 # Boogie Studio
 
-Boogie Studio permet de travailler des lignes de basse, des riffs et des licks au piano pour les réutiliser en improvisation.
+**Learn patterns. Build your vocabulary. Improvise freely.**
 
-Importe un fichier MIDI ou MusicXML, écoute le passage, puis rejoue-le en suivant la partition interactive. En mode **Apprendre**, la partition attend que tu joues les bonnes notes sur ton piano MIDI ou sur le clavier à l’écran.
+Boogie Studio is an interactive piano learning application designed to develop improvisation skills through the musical building blocks of boogie-woogie and blues.
 
-## Technologies
+[**Launch Boogie Studio →**](https://maxdkn.github.io/boogie-studio/)
 
-- **React, TypeScript et Darwin UI** pour l’interface, **Vite** pour la compilation.
-- **Tauri et Rust** pour l’application de bureau.
-- **Verovio** pour afficher les partitions MusicXML.
-- **MIDI** pour les notes et les nuances de jeu, **Web Audio** pour la lecture avec les [échantillons Salamander Grand Piano d’Alexander Holm](src/salamander/CREDITS.txt).
+## Philosophy
 
-## Contribuer
+Learning to improvise is much like learning a language. Rather than memorizing entire pieces, musicians build a vocabulary of musical patterns that they can combine, adapt, and reuse freely.
 
-Crée un fork du dépôt, clone-le et pars de la branche `main`. Avec Node.js 24 et npm, lance la version web depuis la racine du projet.
+Boogie Studio approaches piano improvisation like building with LEGO bricks. Each musical pattern is an independent building block:
+
+- **Bass lines** — rhythmic and harmonic foundations.
+- **Riffs** — recurring patterns that give your playing its character.
+- **Licks** — expressive melodic phrases that enrich your improvisation.
+
+By mastering these building blocks individually and combining them creatively, you progressively develop your own musical vocabulary and playing style.
+
+The goal is not to learn a piece, but to learn how to create music.
+
+## Features
+
+- **Interactive sheet music** — navigate directly through the score.
+- **Learning mode** — the application waits until you play the correct notes before moving forward.
+- **MIDI keyboard support** — practice with a digital piano or the on-screen keyboard.
+- **Audio playback** — listen to patterns with realistic grand piano samples.
+- **Loop-based practice** — place markers to isolate and repeat specific passages.
+- **Musical library** — browse patterns organized by category.
+- **MIDI and MusicXML imports** — expand the library with your own musical material.
+
+## Practice workflow
+
+1. Choose a musical pattern.
+2. Listen to its rhythm and phrasing.
+3. Practice it at your own pace using Learning mode.
+4. Repeat challenging passages using loop markers.
+5. Internalize the pattern and incorporate it into your improvisations.
+
+## Web and desktop applications
+
+Boogie Studio is available in two versions:
+
+- **Web application** — access the musical library and practice directly from your browser.
+- **Desktop application** — practice, import, organize, and publish musical content.
+
+Both versions share the same musical library.
+
+## Musical library and storage
+
+GitHub serves two purposes in this project: hosting the application source code and acting as a centralized storage drive for musical content.
+
+Tracks are stored in the `tracks/` directory and organized by musical category.
+
+The desktop application allows users to import MIDI and MusicXML files, organize them within the library, and publish them directly to GitHub.
+
+When publishing, only musical content files and `grille.json` are pushed to the `main` branch. The web application then provides access to the published library.
+
+This approach keeps musical content centralized, version-controlled, and accessible without requiring a dedicated storage server or database.
+
+## Running locally
+
+Install dependencies:
 
 ```sh
-git switch -c ma-contribution origin/main
 npm ci
+```
+
+Start the web application:
+
+```sh
 npm run dev
 ```
 
-Pour la version Mac, installe aussi Rust et les outils de développement Xcode, puis lance `npm run tauri dev` à la place de `npm run dev`.
+Start the desktop application:
 
-L’application de bureau classe les imports dans `tracks/` par famille. Sur Mac, clique sur **Publier** et vérifie le récapitulatif avant de confirmer. Seuls les fichiers des morceaux et `grille.json` sont envoyés sur `main`. La version web permet de consulter et travailler les morceaux publiés.
+```sh
+npm run tauri dev
+```
 
-Avant d’ouvrir une pull request vers `main`, vérifie tes modifications.
+## Technology stack
+
+| Technology | Purpose |
+| --- | --- |
+| React & TypeScript | Application interface |
+| Darwin UI | UI components |
+| Vite | Build tooling |
+| Tauri & Rust | Native desktop application |
+| Verovio | Interactive music notation |
+| MIDI | Musical input and note data |
+| Web Audio API | Audio playback |
+| GitHub | Source code and musical content storage |
+
+## Contributing
+
+Contributions are welcome, including new musical patterns, features, interface improvements, and bug fixes.
+
+The ambition is to build a rich library of authentic, expressive, and reusable musical patterns for piano improvisation.
+
+Before submitting a pull request, run:
 
 ```sh
 node --test tests/*.test.mjs
 npm run build
 ```
+
+## Credits
+
+- Piano playback uses the [Salamander Grand Piano samples by Alexander Holm](src/salamander/CREDITS.txt).
+- Music notation is rendered using [Verovio](https://www.verovio.org/).
