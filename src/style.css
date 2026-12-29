@@ -62,11 +62,11 @@ table { table-layout: fixed; border-collapse: separate; border-spacing: 0 }
 .liste .lecture { padding-left: var(--marge); width: calc(46px + var(--marge)) }
 .liste .famille { width: 17% }
 .liste .dessin { width: 28%; padding-right: 4% }
-.liste .duree { width: 62px }
-.liste .actions { width: calc(32px + var(--marge)); padding-right: var(--marge); white-space: nowrap }
+.liste .duree { width: calc(44px + var(--marge)); padding-right: var(--marge); text-align: right; white-space: nowrap }
 .piste { height: clamp(51px, 7vh, 64px); cursor: pointer }
 .piste:hover { background: #f7f9fc }
 .piste[aria-current=true] { background: #edf4ff }
+.piste[aria-current=true]:focus { outline: none }
 .piste[aria-current=true] .ecouter { background: var(--accent-blue); color: white; border: 0 }
 .piste button:not(.nom) { width: 30px; height: 30px; color: #737c8a }
 .piste .ecouter { border-radius: 50%; border: 1px solid #dce1e8 }
@@ -208,8 +208,7 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
   nav button { gap: 8px; padding-inline: 9px }
   .liste .famille { width: 112px }
   .liste .dessin { width: 23%; padding-right: 3% }
-  .liste .duree { width: 49px }
-  .liste .actions { width: 44px; padding-right: 10px }
+  .liste .duree { width: 58px; padding-right: 14px }
   .nom, .piste .famille { font-size: 13px }
   .progression { width: 27% }
 }
@@ -232,7 +231,6 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
   .travailler { padding: 0 10px; margin-left: auto }
   .details span { font-size: 10px }
   .liste .lecture { width: 49px; padding-left: 9px }
-  .liste .actions { width: 37px; padding-right: 4px }
 }
 .depuis-mp3 { border-top: 1px solid var(--separateur); margin-top: 22px; padding-top: 20px }
 .depuis-mp3 h3 { font-size: 15px; font-weight: 600; margin: 0 }

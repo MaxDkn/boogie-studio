@@ -15,7 +15,7 @@ import { Button } from '@pikoloo/darwin-ui/button'
 import { SearchInput } from '@pikoloo/darwin-ui/input'
 import { Progress } from '@pikoloo/darwin-ui/progress'
 import { Table, TableHead, TableHeaderCell as Th, TableBody, TableCell as Td } from '@pikoloo/darwin-ui/table'
-import { ArrowRight, ArrowUpDown, ChevronRight, Check, Copy, FolderOpen, Star, Trash2, FileDown, Library, Pencil, Play, Pause, Upload, X } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, Check, Copy, FolderOpen, Star, Trash2, FileDown, Library, Pencil, Play, Pause, Upload, X } from 'lucide-react'
 
 function Lecture({ active }: { active: boolean }) {
   const Icone = active ? Pause : Play
@@ -412,7 +412,6 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
               <Th className="famille">Famille</Th>
               <Th className="dessin">Aperçu</Th>
               <Th className="duree">Durée</Th>
-              <Th className="actions" aria-label="Actions">{null}</Th>
             </tr>
           </TableHead>
           <TableBody>
@@ -443,11 +442,6 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                 <Td className="famille"><i/>{m.famille}</Td>
                 <Td className="dessin"><Motif morceau={m} pas={joue ? pas : pauses.get(m.id)?.position ?? -1}/></Td>
                 <Td className="duree">{minute(m.jeu.duree)}</Td>
-                <Td className="actions">
-                  <Button.Icon variant="ghost" className="ouvrir" aria-label={'Travailler ' + m.nom} onClick={() => ouvrir(m)}>
-                    <ChevronRight size={16} />
-                  </Button.Icon>
-                </Td>
               </tr>
             })}
           </TableBody>
