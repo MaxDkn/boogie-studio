@@ -201,7 +201,6 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
 .clavier { width: 100%; display: block; background: #aab0ba; border: 1px solid #aab0ba; border-radius: 5px; user-select: none; touch-action: none }
 .clavier rect { cursor: pointer }
 .clavier rect.appui { filter: brightness(.82) }
-@media (hover: none) { .clavier .lettre { display: none } }
 .clavier rect:focus-visible { stroke: var(--bleu); stroke-width: 3px; outline: none }
 
 @media (max-width: 1000px) {
