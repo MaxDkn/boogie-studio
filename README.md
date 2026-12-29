@@ -6,6 +6,8 @@ Boogie Studio is an interactive piano learning application designed to develop i
 
 [**Launch Boogie Studio →**](https://maxdkn.github.io/boogie-studio/)
 
+![Boogie Studio on macOS showing the track library, category filters and playback controls](docs/images/library.png)
+
 ## Philosophy
 
 Learning to improvise is much like learning a language. Rather than memorizing entire pieces, musicians build a vocabulary of musical patterns that they can combine, adapt, and reuse freely.
@@ -19,6 +21,8 @@ Boogie Studio approaches piano improvisation like building with LEGO bricks. Eac
 By mastering these building blocks individually and combining them creatively, you progressively develop your own musical vocabulary and playing style.
 
 The goal is not to learn a piece, but to learn how to create music.
+
+[Explore eight types of boogie-woogie patterns and the 12-bar blues progression (in French)](BOOGIE.md)
 
 ## Features
 
