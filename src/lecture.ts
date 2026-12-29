@@ -49,14 +49,31 @@ export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
     return { ...debut, position:cible < etapes.length ? cible : premiere, depart }
   }
 
-  function valider(etat:Etat, n:number, marqueurs:number[]): Etat {
+  // Au clavier d’ordinateur, la main droite peut avancer sans jouer l’accompagnement.
+  function prochaineDroite(p:number) {
+    while (p < etapes.length && !etapes[p].notes.some(note => !note.gauche)) p++
+    return p
+  }
+
+  function valider(etat:Etat, n:number, marqueurs:number[], clavier=false): Etat {
     if (etat.mode === 'ecoute' || etat.jouees.includes(n)) return etat
-    const p = etat.position
-    const cibles = new Set(attendues(p).map(note => note.hauteur))
+    const droite = clavier && complet && !basse && n >= 60
+    const chercher = droite ? prochaineDroite : prochaine
+    const avancer = (p:number, depuis:number) => {
+      const suite = suiteApprentissage(p, chercher(depuis), etapes.length, marqueurs, chercher)
+      // Une boucle de basse seule ne doit pas valider une note située hors de la boucle.
+      if (marqueurs.length === 2 && p >= marqueurs[0] && p <= marqueurs[1] &&
+        (suite < marqueurs[0] || suite > marqueurs[1])) return p
+      return suite
+    }
+    const p = droite ? avancer(etat.position, etat.position) : etat.position
+    if (p >= etapes.length) return etat
+    const cibles = new Set(attendues(p).filter(note => !droite || !note.gauche).map(note => note.hauteur))
     if (!cibles.has(n)) return etat
-    const jouees = [...etat.jouees, n]
-    if (jouees.length < cibles.size) return { ...etat, mode:'pause', jouees }
-    const suite = suiteApprentissage(p, prochaine(p + 1), etapes.length, marqueurs, prochaine)
+    const jouees = [...etat.jouees.filter(note => cibles.has(note)), n]
+    if (jouees.length < cibles.size) return p === etat.position
+      ? { ...etat, jouees } : { ...etat, position:p, jouees, depart:{position:p} }
+    const suite = avancer(p, p + 1)
     // Une étape validée remplace le point de reprise enregistré à la pause.
     return { ...debut, position:suite, depart:{position:suite} }
   }

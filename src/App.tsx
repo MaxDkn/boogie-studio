@@ -7,6 +7,7 @@ import { PartitionMidi } from './Partition'
 import PartitionXml from './PartitionXml'
 import { prechargerVerovio } from './musicxml'
 import Clavier from './Clavier'
+import { useRaccourcis } from './raccourcis'
 
 import { Button } from '@pikoloo/darwin-ui/button'
 import { ChevronLeft, Play, Pause } from 'lucide-react'
@@ -63,8 +64,8 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
   const mesure = etapes[position].mesure
   const touches = lecture ? etat.touches ?? [] : attendues(position).filter(n => !jouees.includes(n.hauteur))
 
-  function jouer(n:number) {
-    modifier(e => valider(e, n, marqueurs))
+  function jouer(n:number, clavier = false) {
+    modifier(e => valider(e, n, marqueurs, clavier))
   }
 
   useEffect(() => {
@@ -106,14 +107,22 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
     }
   }
 
+  useRaccourcis(true, e => {
+    if (e.key !== ' ' && e.key !== 'Escape') return
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.key === 'Escape') revenir()
+    else basculerLecture()
+  })
+
   return <div className="studio">
     <main aria-label={morceau.nom}>
       <header className="navigation">
-        <Button variant="ghost" size="sm" className="retour" title="Bibliothèque" onClick={revenir} autoFocus>
+        <Button variant="ghost" size="sm" className="retour" title="Bibliothèque (Échap)" aria-keyshortcuts="Escape" onClick={revenir}>
           <ChevronLeft size={16} /><span>Bibliothèque</span>
         </Button>
         <Button size="sm" className="ecoute" variant={lecture ? "primary" : "default"}
-          aria-pressed={lecture} title={actionLecture} onClick={basculerLecture}>
+          aria-pressed={lecture} title={actionLecture+' (Espace)'} aria-keyshortcuts="Space" onClick={basculerLecture}>
           {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
           <span>{actionLecture}</span>
         </Button>
@@ -128,7 +137,7 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
         <Clavier complet={complet}
           gauche={touches.filter(n => n.gauche).map(n => n.hauteur)}
           droite={touches.filter(n => !n.gauche).map(n => n.hauteur)}
-          jouer={n => { void sonner(n).catch(() => alerter('Impossible de charger le piano.')); jouer(n) }} />
+          jouer={(n, clavier) => { void sonner(n).catch(() => alerter('Impossible de charger le piano.')); jouer(n, clavier) }} />
       </footer>
     </main>
   </div>

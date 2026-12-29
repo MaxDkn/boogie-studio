@@ -7,6 +7,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { exporter } from './pdf'
 import Publication from './Publication'
 import { ecouter } from './piano'
+import { useRaccourcis } from './raccourcis'
 import type { Curseur } from './lecture'
 import consigne from './transcription.txt?raw'
 
@@ -248,6 +249,17 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
     if (lecture !== m) avancer(pauses.get(m.id)?.position ?? 0)
     lire(lecture === m ? null : m)
   }
+  useRaccourcis(ouverte && !menu, e => {
+    if (e.key === 'Escape' && lecture) {
+      lire(null)
+      return
+    }
+    if (!actif || e.key !== ' ') return
+    if (e.target instanceof Element && e.target.closest('button:not(.ecouter, .disque), a')) return
+    e.preventDefault()
+    if (!e.repeat) basculerLecture(actif)
+  })
+
   function ouvrir(m: Morceau) {
     lire(null)
     choisir(m)
