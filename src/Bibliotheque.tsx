@@ -519,7 +519,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
       <p className="formats">.mid · .midi · .musicxml · .xml · .mxl · .json</p>
       <section className="depuis-mp3" aria-labelledby="titre-mp3">
         <h3 id="titre-mp3">À partir d’un MP3</h3>
-        <p>Colle le prompt dans ton assistant IA avec le MP3, puis importe les fichiers obtenus.</p>
+        <p>Colle le prompt dans ton assistant IA avec le MP3, puis importe uniquement les fichiers MIDI et MusicXML obtenus.</p>
         <Button variant="secondary" fullWidth className="copier" onClick={copier}>
           {copie === 'ok' ? <Check size={16}/> : <Copy size={16}/>}
           <span aria-live="polite">{copie === 'ok' ? 'Prompt copié' : 'Copier le prompt'}</span>

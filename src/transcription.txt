@@ -1,24 +1,21 @@
-Prépare une étude de piano pour Boogie Studio avec le MP3 joint. Si tu ne peux pas analyser l’audio ou créer les fichiers, dis-le et arrête-toi.
+Inspire-toi du MP3 joint pour composer une étude de boogie-woogie à travailler en boucle dans Boogie Studio.
 
-Regroupe plusieurs thèmes et variations dans un seul morceau. Je pourrai boucler chaque passage. Respecte mes minutages éventuels. Sinon, vise une grille complète de 12 mesures (8 à 16 selon les phrases).
+Écoute le MP3 entier, ou seulement mes minutages si j’en précise. Repère les thèmes de main droite, leur rythme, les accents et les réponses. Aide-toi des ralentis et répétitions pour comprendre les motifs. Écarte les explications et les doublons. Si tu ne peux pas analyser l’audio ou identifier un motif fiable, dis-le et arrête-toi.
 
-Main droite — Transcris la démonstration la plus complète. Si le cours est fragmenté, enchaîne les riffs et licks compatibles en respectant leur place dans la grille, la tonalité et le rythme. Écarte les explications et répétitions pédagogiques. Mieux vaut un passage court que des notes inventées ou des répétitions de remplissage.
+Réunis les thèmes dans un seul morceau. Garde leur caractère et adapte-les librement à la grille. Transpose, complète et varie les phrases. Tu peux mêler riffs, licks et accords. Chaque nouveau tour doit apporter une idée ou une variation.
 
-Main gauche — Utilise Baseline dans les deux fichiers. Transcris la basse du MP3 uniquement sur demande ou si la leçon porte sur elle.
-
-Grille de référence en do, un accord par mesure en 4/4
+Structure obligatoire
+- Durée libre par tours complets de 12 mesures (12, 24, 36, 48…). Répète exactement cette grille en do, en 4/4, un accord par mesure.
 C7 C7 C7 C7 | F7 F7 C7 C7 | G7 F7 C7 G7
+- Intègre les levées et le turnaround à la grille. Aucune mesure 0, introduction ou fin supplémentaire. Le dernier G7 doit ramener naturellement au premier C7.
+- Main gauche Baseline à chaque mesure, sauf demande contraire. Huit croches à 0, 0, 9, 0, 7, 0, 9, 7 demi-tons au-dessus de la fondamentale (MIDI C7 = 48, F7 = 53, G7 = 55).
 
-Baseline — Huit croches par mesure, à 0, 0, 9, 0, 7, 0, 9, 7 demi-tons au-dessus de la fondamentale (MIDI C7 = 48, F7 = 53, G7 = 55). Adapte la basse aux accords et à la tonalité du passage.
+Partition .musicxml — Reprends la sobriété de Baseline.
+- MusicXML 4.0 score-partwise, une partie Piano à deux portées. Clé de sol (voix 1), <backup> de quatre temps, clé de fa (voix 2). Groupe les croches continues avec <beam> par quatre à gauche et par deux à droite.
+- Un seul <harmony> par mesure. Croches régulières, « Shuffle » une fois au début, tempo dans <sound>. Écris tous les tours en entier. Aucun carré, encadré, repère <rehearsal>, doigté, diagramme, métronome visible ou saut de ligne imposé.
 
-Livre une paire de fichiers téléchargeables par étude, mêmes notes, mains et limites. Sépare uniquement les études vraiment distinctes.
+Interprétation .mid — Une piste par main, mêmes notes que la partition. Joue le shuffle (contretemps aux deux tiers du temps). Varie les vélocités et les durées pour restituer les accents et le phrasé. Vérifie que les deux fichiers couvrent exactement le même multiple de 12 mesures.
 
-.musicxml — MusicXML 4.0 score-partwise, une partie Piano à deux portées. Clé de sol (voix 1), <backup> puis clé de fa (voix 2). Mise en page automatique.
-- En 4/4, groupe les croches continues par quatre à gauche et par deux à droite avec <beam> (begin, continue, end). Respecte silences, syncopes et anacrouses.
-- Accords au-dessus de chaque mesure et à chaque changement avec <harmony>. Tempo dans <sound> sans métronome visible. En cas de swing ou de shuffle, note des croches régulières et indique « Shuffle » ou « Swing » une fois au début.
+Livre les deux fichiers téléchargeables sous un même titre anglais court. Préfixe-le par [Basses], [Accords], [Riffs], [Licks], [Turnarounds] ou [Mixtes]. Pour plusieurs familles, utilise un seul préfixe combiné comme [Riffs + Licks]. La basse d’accompagnement ne compte pas.
 
-.mid — Une piste par main. Conserve tempo, phrasé et nuances. Synchronise la basse avec la main droite (en shuffle, contretemps aux deux tiers du temps).
-
-Même nom avant extension, préfixé par [Basses], [Accords], [Riffs], [Licks], [Turnarounds] ou [Mixtes], puis un titre anglais court et unique. Choisis [Mixtes] pour plusieurs familles hors basse d’accompagnement.
-
-Réponds uniquement avec les fichiers et les minutages sources dans l’ordre joué.
+Si possible, fournis aussi un MP3 piano rendu depuis ce MIDI pour l’écoute. Réponds avec les fichiers et le nombre de mesures, sans détailler ton analyse.
