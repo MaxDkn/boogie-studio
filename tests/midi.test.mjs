@@ -36,3 +36,11 @@ test('Fichiers incomplets et pistes de percussion seules', () => {
   assert.throws(()=>ouvrirMidi('Test', fichier([note(60,90)]).slice(0,-2)),/incomplet/)
   assert.throws(()=>ouvrirMidi('Test', fichier([note(50,90,0,9)])),/Aucune note/)
 })
+
+test('Deux pistes distinctes conservent leurs mains en traversant le do central', () => {
+  const piste = ouvrirMidi('Piano',fichier(
+    [note(36,80),note(36,0,480),note(62,80),note(62,0,480)],
+    [note(84,80),note(84,0,480),note(59,80),note(59,0,480)]))
+  assert.deepEqual(piste.jeu.etapes.map(e=>e.tempsMesure),[0,1])
+  assert.deepEqual(piste.jeu.etapes.map(e=>e.notes.map(n=>n.gauche)),[[true,false],[true,false]])
+})

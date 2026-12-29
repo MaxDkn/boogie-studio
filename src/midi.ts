@@ -20,9 +20,21 @@ export function ouvrirMidi(nom: string, data: Uint8Array, etude = false): PisteM
   const { header, tracks } = lire(data)
   const ppq = header.ticksPerBeat
   if (!ppq || header.format > 1) throw Error('Utilise un MIDI de type 0 ou 1 avec une division musicale.')
-  const evenements = tracks.flatMap(piste => {
+  // Deux pistes de piano bien séparées gardent leur portée lorsqu’elles croisent le do central.
+  const registres = tracks.flatMap((piste,index) => {
+    let somme = 0, nombre = 0
+    for (const e of piste) {
+      if (e.type !== 'noteOn' || e.channel === 9) continue
+      somme += e.noteNumber
+      nombre++
+    }
+    return nombre ? [{index, moyenne:somme/nombre}] : []
+  }).sort((a,b) => a.moyenne - b.moyenne)
+  const separees = registres.length === 2 && registres[0].moyenne < 60 && registres[1].moyenne >= 60
+    && registres[1].moyenne - registres[0].moyenne >= 12
+  const evenements = tracks.flatMap((piste,index) => {
     let tick = 0
-    return piste.map(e => ({ tick: tick += e.deltaTime, e }))
+    return piste.map(e => ({ tick: tick += e.deltaTime, e, index }))
   }).sort((a,b) => a.tick - b.tick)
 
   type Attaque = Note & { tick: number }
@@ -34,7 +46,7 @@ export function ouvrirMidi(nom: string, data: Uint8Array, etude = false): PisteM
   const tempos = [{ tick: 0, date: 0, pas: .5 / ppq }]
   const signatures = [{ tick: 0, n: 4, d: 4 }]
   let dernierTick = 0
-  for (const {tick, e} of evenements) {
+  for (const {tick, e, index} of evenements) {
     if (e.deltaTime < 0) throw Error('Délai MIDI invalide.')
     dernierTick = tick
     const tempo = tempos[tempos.length - 1]
@@ -65,7 +77,8 @@ export function ouvrirMidi(nom: string, data: Uint8Array, etude = false): PisteM
     if (e.type === 'noteOn') {
       if (!e.velocity || e.velocity > 127) throw Error('Vélocité invalide.')
       const note = { hauteur, tick, debut: date, relache: -1, fin: -1, noires: 0,
-        gauche: etude ? e.channel === 1 : hauteur < 60, velocite: e.velocity, gain: canal.volume * canal.expression }
+        gauche: etude ? e.channel === 1 : separees ? index === registres[0].index : hauteur < 60,
+        velocite: e.velocity, gain: canal.volume * canal.expression }
       notes.push(note)
       file.push(note)
       canal.touches.set(hauteur, file)
@@ -112,7 +125,7 @@ export function ouvrirMidi(nom: string, data: Uint8Array, etude = false): PisteM
     while (inote < notes.length && notes[inote].tick < suivant) {
       const note = notes[inote++]
       if (!groupe || note.debut - groupe.debut > .026 || groupe.notes.some(n => n.hauteur === note.hauteur)) {
-        groupe = { debut: note.debut, mesure, notes: [] }
+        groupe = { debut: note.debut, mesure, tempsMesure: (note.tick-tick)/ppq, notes: [] }
         etapes.push(groupe)
       }
       groupe.notes.push(note)

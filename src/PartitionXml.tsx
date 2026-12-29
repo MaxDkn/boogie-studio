@@ -4,10 +4,10 @@ import type { Format, Morceau } from './jeu'
 import { graver, reperes, nettoyerSVG } from './musicxml'
 import { PartitionMidi } from './Partition'
 
-type Props = Reperage & { morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
+type Props = Reperage & { xml:string, morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
 type Partition = ReturnType<typeof reperes> & Awaited<ReturnType<typeof graver>>
 
-export default function PartitionXml({morceau,position,deplacer,apprendre,format,marqueurs,marquer}: Props) {
+export default function PartitionXml({xml,morceau,position,deplacer,apprendre,format,marqueurs,marquer}: Props) {
   const zone = useRef<HTMLDivElement>(null)
   const [partition,afficher] = useState<Partition>()
   const [erreur,signaler] = useState(false)
@@ -16,13 +16,14 @@ export default function PartitionXml({morceau,position,deplacer,apprendre,format
     let fini = false
     let liberer = () => {}
     afficher(undefined)
-    graver(morceau.xml!,false,format).then(resultat => {
+    signaler(false)
+    graver(xml,false,format).then(resultat => {
       liberer = () => resultat.outil.destroy()
       if (fini) return liberer()
-      afficher({...resultat,...reperes(resultat.outil,morceau)})
+      afficher({...resultat,...reperes(resultat.outil,morceau,!morceau.xml)})
     }).catch(() => { if (!fini) signaler(true) })
     return () => { fini = true; liberer() }
-  },[morceau,format])
+  },[morceau,xml,format])
 
   const page = partition?.pages[position] ?? 1
   const elements = useRef(new Map<string,Element>())

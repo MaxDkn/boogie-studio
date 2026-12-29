@@ -29,7 +29,7 @@ function interpretation(e: Etude) {
   return btoa(octets.map(n => String.fromCharCode(n)).join(''))
 }
 
-function hauteur(n: number) {
+export function hauteur(n: number) {
   const pas = 'CDDEEFGGAABB'[n % 12]
   const bemol = [1,3,6,8,10].includes(n%12) ? '<alter>-1</alter>' : ''
   return '<pitch><step>'+pas+'</step>'+bemol+'<octave>'+(Math.floor(n/12)-1)+'</octave></pitch>'
@@ -54,21 +54,29 @@ function portee(m: Mesure, staff: number) {
   return res
 }
 
-function partition(e: Etude) {
-  const intro = '<attributes><divisions>2</divisions><key><fifths>0</fifths></key>'+
+// Même présentation pour le catalogue et les partitions déduites d’un MIDI.
+export function partitionPiano(nom:string, shuffle:boolean, bpm:number, divisions:number,
+  mesures:{accord:string, droite:string, gauche:string}[]) {
+  const intro = '<attributes><divisions>'+divisions+'</divisions><key><fifths>0</fifths></key>'+
     '<time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>'+
     '<clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>'+
-    '<direction placement="above"><direction-type><words>'+(e.shuffle?'Shuffle':'')+'</words></direction-type><sound tempo="'+tempo+'"/></direction>'
-  const titre = e.nom.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  const lignes = e.mesures.map((m,i) => {
+    '<direction placement="above"><direction-type><words>'+(shuffle?'Shuffle':'')+'</words></direction-type><sound tempo="'+bpm+'"/></direction>'
+  const titre = nom.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  const lignes = mesures.map((m,i) => {
     const harmonie = /^[CFG]7$/.test(m.accord) ? '<harmony><root><root-step>'+m.accord[0]+
       '</root-step></root><kind text="7">dominant</kind></harmony>' : ''
-    return '<measure number="'+(i+1)+'">'+(i?'':intro)+harmonie+portee(m,1)+
-      '<backup><duration>8</duration></backup>'+portee(m,2)+'</measure>'
+    return '<measure number="'+(i+1)+'">'+(i?'':intro)+harmonie+m.droite+
+      '<backup><duration>'+4*divisions+'</duration></backup>'+m.gauche+'</measure>'
   })
   return '<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>'+titre+
     '</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">\n'+
     lignes.join('\n')+'\n</part></score-partwise>'
+}
+
+function partition(e: Etude) {
+  return partitionPiano(e.nom, !!e.shuffle, tempo, 2, e.mesures.map(m => ({
+    accord:m.accord, droite:portee(m,1), gauche:portee(m,2)
+  })))
 }
 
 export function convertir(e: Etude, id: string, origine: 'catalogue' | 'json'): Fiche {

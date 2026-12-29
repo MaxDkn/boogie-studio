@@ -55,7 +55,7 @@ function Progression({ morceau, joue, avancer, lire, alerter, reprise, memoriser
       memoriser(morceau.id)
       avancer(-1)
       lire(null)
-    }, { depart, erreur:alerter, horloge:actualiser })
+    }, { depart, boucler:false, erreur:alerter, horloge:actualiser })
     return () => {
       if (!fini) memoriser(morceau.id, lecteur.curseur())
       lecteur.fermer()

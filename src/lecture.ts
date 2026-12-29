@@ -57,7 +57,8 @@ export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
 
   function valider(etat:Etat, n:number, marqueurs:number[], clavier=false): Etat {
     if (etat.mode === 'ecoute' || etat.jouees.includes(n)) return etat
-    const droite = clavier && complet && !basse && n >= 60
+    const droite = clavier && complet && !basse && n >= 60 &&
+      !attendues(etat.position).some(note => note.gauche && note.hauteur===n)
     const chercher = droite ? prochaineDroite : prochaine
     const avancer = (p:number, depuis:number) => {
       const suite = suiteApprentissage(p, chercher(depuis), etapes.length, marqueurs, chercher)

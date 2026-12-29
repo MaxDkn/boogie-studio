@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { idMidi } from './notation'
 import { unzipSync, strFromU8 } from 'fflate'
 import { VerovioToolkit } from 'verovio/esm'
 import { formatStandard, type Format, type Morceau } from './jeu'
@@ -108,8 +109,26 @@ export async function graver(xml: string, impression = false, format:Format = fo
   }
 }
 
-export function reperes(outil: VerovioToolkit, m: Morceau) {
+export function reperes(outil: VerovioToolkit, m: Morceau, generee = false) {
   const etapes = m.jeu.etapes
+  const positions = new Map<string, number[]>()
+  const points = etapes.map(() => [] as {id:string, gauche:boolean}[])
+  const pages = etapes.map(() => 0)
+  // Dans une partition générée, chaque tête conserve l'identifiant de son attaque MIDI,
+  // même lorsque deux attaques légèrement décalées se lisent comme un accord.
+  if (generee) {
+    etapes.forEach((e,p) => {
+      e.notes.forEach((n,j) => {
+        const id = idMidi(p,j)
+        positions.set(id,[p])
+        points[p].push({id,gauche:n.gauche})
+      })
+      const premiere = points[p][0]
+      pages[p] = premiere ? outil.getPageWithElement(premiere.id) : pages[p-1] || 1
+      if (pages[p] < 1) throw Error('Note MIDI introuvable dans la partition.')
+    })
+    return {pages,points,positions}
+  }
   const files = new Map<number, number[]>()
   for (let p = etapes.length-1; p >= 0; p--) {
     for (const note of etapes[p].notes) {
@@ -118,9 +137,6 @@ export function reperes(outil: VerovioToolkit, m: Morceau) {
       files.set(note.hauteur,file)
     }
   }
-  const positions = new Map<string, number[]>()
-  const points = etapes.map(() => [] as {id:string, gauche:boolean}[])
-  const pages = etapes.map(() => 0)
   let precedent = 0
   for (const groupe of outil.renderToTimemap({includeMeasures:true})) {
     if (!groupe.on?.length) continue

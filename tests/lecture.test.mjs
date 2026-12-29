@@ -108,6 +108,23 @@ test('Web Audio reprend un son tenu et programme le tour suivant sans note aprè
   assert.deepEqual(positions.filter((p,i)=>p!==positions[i-1]),[3,0,1,2,3,0,1,2,3,0])
   assert.equal(entier.curseur().position,0)
   entier.fermer()
+
+  // Un aperçu, même repris en cours de morceau, ne programme jamais le tour suivant.
+  for (const [depart, nombre, duree] of [[{position:0},4,2],[{position:2,temps:1.25},2,.75]]) {
+    attaques.length = 0
+    let fins = 0
+    const extrait = ecouter({jeu}, ()=>{}, ()=>fins++, {depart, boucler:false, erreur:assert.fail})
+    await new Promise(resolve=>setImmediate(resolve))
+    const origine = temps
+    for (let i=1;i<=duree*20;i++) { temps=origine+i/20; tick() }
+    assert.equal(fins,0)
+    assert.equal(attaques.length,nombre)
+    temps += .05
+    tick()
+    assert.equal(fins,1)
+    assert.equal(attaques.length,nombre)
+    extrait.fermer()
+  }
 })
 
 test('Dès l’ouverture et en pause, seule une bonne note déplace la reprise', () => {
@@ -203,6 +220,10 @@ test('Le clavier peut travailler la droite seule sans modifier le jeu au piano o
   assert.equal(deuxMains.position, 1)
   assert.equal(valider(deuxMains, 48, []).position, 2)
   assert.equal(clavier(debut, 48).position, 1)
+  const croisement = exercice({origine:'midi',jeu:{etapes:[
+    {notes:[{hauteur:62,gauche:true}]}, {notes:[{hauteur:72,gauche:false}]}
+  ]}})
+  assert.equal(croisement.valider(croisement.debut,62,[],true).position,1)
 })
 
 test('Un passage limité à la basse ne laisse pas le clavier sortir de la boucle', () => {

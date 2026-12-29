@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Morceau } from './jeu'
 import { graver, nettoyerSVG } from './musicxml'
+import { partitionAffichee } from './notation'
 import { decouper, SystemeMidi } from './Partition'
 
 const largeur = 2400, hauteur = 3394, marge = 125
@@ -39,7 +40,11 @@ export async function creerPdf(m:Morceau) {
   canevas.height = hauteur
   const ctx = canevas.getContext('2d',{alpha:false})
   if (!ctx) throw Error('Export PDF indisponible.')
-  const xml = m.xml ? await graver(m.xml,true) : null
+  const partition = partitionAffichee(m)
+  const xml = partition ? await graver(partition,true).catch(erreur => {
+    if (m.xml) throw erreur
+    return null
+  }) : null
   const lignes = xml ? [] : decouper(m)
   const racine = document.createElement('div')
   const react = xml ? null : createRoot(racine)

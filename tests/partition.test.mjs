@@ -109,3 +109,67 @@ test('Un échec de préchargement permet une nouvelle tentative', async t => {
   assert.notEqual(second, premier)
   await second
 })
+
+test('Le MIDI seul reprend la gravure de Baseline et garde les attaques du fichier', async t => {
+  const vite = await createServer({optimizeDeps:{noDiscovery:true,include:[]},
+    server:{middlewareMode:true,hmr:false,watch:null,ws:false}})
+  t.after(() => vite.close())
+  const { catalogue } = await vite.ssrLoadModule('/src/apercu.ts')
+  const { convertir } = await vite.ssrLoadModule('/src/convertir.ts')
+  const { ouvrirMidi } = await vite.ssrLoadModule('/src/midi.ts')
+  const { partitionAffichee } = await vite.ssrLoadModule('/src/notation.ts')
+  const { graver, reperes } = await vite.ssrLoadModule('/src/musicxml.ts')
+  const etude = catalogue(grille)[0]
+  etude.mesures[9] = {...etude.mesures[8]}
+  const fichier = convertir(etude,'test','catalogue')
+  const m = ouvrirMidi('Test & gravure', Buffer.from(fichier.midi,'base64'))
+  const original = structuredClone(m)
+  const xml = partitionAffichee(m)
+  assert.deepEqual(m, original)
+  assert.equal(partitionAffichee({...m,xml:fichier.xml}),fichier.xml)
+  assert.match(xml, /<words>Shuffle<\/words>/)
+  assert.equal(xml.match(/<harmony>/g).length,12)
+  assert.match(xml.split('<measure number="10">')[1].split('</measure>')[0], /<root-step>G<\/root-step>/)
+  assert.equal(xml.match(/<beam number="1">begin/g).length,24)
+  for (const impression of [false,true]) {
+    const {outil} = await graver(xml,impression)
+    try {
+      assert.deepEqual(tailles(outil),[[4,4,4]])
+      const {pages,points,positions} = reperes(outil,m,true)
+      const svg = outil.renderToSVG(1)
+      for (const [p,e] of m.jeu.etapes.entries()) {
+        assert.equal(pages[p],1)
+        const id = points[p][0].id
+        assert.ok(svg.includes('id="'+id+'"'))
+        assert.deepEqual(positions.get(id),[p])
+        assert.equal(outil.getMIDIValuesForElement(id).pitch,e.notes[0].hauteur)
+      }
+    } finally { outil.destroy() }
+  }
+})
+
+test('Les attaques proches restent distinctes, les altérations et le 8va sont visibles', async t => {
+  const vite = await createServer({optimizeDeps:{noDiscovery:true,include:[]},
+    server:{middlewareMode:true,hmr:false,watch:null,ws:false}})
+  t.after(() => vite.close())
+  const { partitionAffichee } = await vite.ssrLoadModule('/src/notation.ts')
+  const { graver, reperes } = await vite.ssrLoadModule('/src/musicxml.ts')
+  const mesures = [0,1].map(i=>({signature:'4/4',debut:i*2,fin:i*2+2,premiere:i*2}))
+  const etapes = mesures.flatMap((m,mesure)=>[0,.05].map((dt,i)=>({
+    debut:m.debut+dt,mesure,notes:[{hauteur:94+i,noires:.2,gauche:false}]
+  })))
+  const m = {nom:'Test',mesures,jeu:{etapes}}
+  const xml = partitionAffichee(m)
+  assert.match(xml,/<accidental>flat/)
+  assert.match(xml,/<accidental>natural/)
+  assert.match(xml,/<octave-shift/)
+  assert.doesNotMatch(xml,/<chord|<harmony|Shuffle/)
+  const {outil} = await graver(xml)
+  try {
+    const {points} = reperes(outil,m,true)
+    assert.deepEqual(points.map(p=>outil.getMIDIValuesForElement(p[0].id).pitch),[94,95,94,95])
+    assert.match(outil.renderToSVG(1),/class="octave"/)
+  } finally { outil.destroy() }
+  assert.equal(partitionAffichee({...m,jeu:{etapes:Array(17).fill(etapes[0])}}),undefined)
+  assert.equal(partitionAffichee({...m,mesures:[{signature:'3/4'}]}),undefined)
+})

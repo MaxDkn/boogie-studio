@@ -89,11 +89,11 @@ export async function sonner(hauteur: number) {
 }
 
 type OptionsLecture = {
-  depart: Curseur, marqueurs?: number[], erreur: (s:string) => void, horloge?: (s:number) => void
+  depart: Curseur, marqueurs?: number[], boucler?: boolean, erreur: (s:string) => void, horloge?: (s:number) => void
 }
 
 export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => void, interrompre: () => void,
-    { depart, marqueurs = [], erreur, horloge }: OptionsLecture) {
+    { depart, marqueurs = [], boucler = true, erreur, horloge }: OptionsLecture) {
   const ctx = contexte()
   const bus = ctx.createGain()
   const limiteur = ctx.createDynamicsCompressor()
@@ -107,7 +107,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
   const notes = etapes.flatMap(e => e.notes)
   const premier = notes.filter(n => n.debut < limite && n.fin > debut &&
     (depart.temps !== undefined || n.debut >= debut))
-  const reprises = marqueurs.length === 2 ? notes.filter(n => n.debut >= a && n.debut < borne) : notes
+  const reprises = !boucler ? [] : marqueurs.length === 2 ? notes.filter(n => n.debut >= a && n.debut < borne) : notes
   const sources = new Set<AudioBufferSourceNode>()
   let annule = false, minuterie = 0, origine = Infinity
   const ecoule = () => Math.max(0, ctx.currentTime - origine)
@@ -126,6 +126,10 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
     function actualiser() {
       if (annule) return
       const t = ecoule()
+      if (!boucler && t >= premierTour) {
+        interrompre()
+        return
+      }
 
       // Programmer aussi les attaques du tour suivant avant la limite audio.
       const horizon = ctx.currentTime + .18
@@ -144,7 +148,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
           }
           i++
         }
-        if (i < liste.length) break
+        if (!boucler || i < liste.length) break
         date = liste === premier ? origine + premierTour : date + periode
         liste = reprises
         debutTour = a

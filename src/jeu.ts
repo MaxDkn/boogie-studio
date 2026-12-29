@@ -16,7 +16,7 @@ export type Note = {
   hauteur: number, debut: number, relache: number, fin: number,
   velocite: number, gain?: number, gauche: boolean, noires: number
 }
-export type Etape = { debut: number, mesure: number, notes: Note[] }
+export type Etape = { debut: number, mesure: number, tempsMesure?: number, notes: Note[] }
 export type Jeu = { etapes: Etape[], duree: number }
 export type MesureMidi = { debut: number, fin: number, signature: string, premiere: number }
 export type Fiche = {

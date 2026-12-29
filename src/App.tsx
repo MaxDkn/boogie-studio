@@ -5,6 +5,7 @@ import { connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
 import { PartitionMidi } from './Partition'
 import PartitionXml from './PartitionXml'
+import { partitionAffichee } from './notation'
 import { prechargerVerovio } from './musicxml'
 import Clavier from './Clavier'
 import { useRaccourcis } from './raccourcis'
@@ -42,10 +43,11 @@ function Partition({morceau, position, deplacer, apprendre, marqueurs, marquer}:
     observer.observe(element)
     return () => observer.disconnect()
   },[])
+  const xml = useMemo(() => partitionAffichee(morceau), [morceau])
   const props = {morceau,position,deplacer,format,marqueurs,marquer}
   return <div ref={cadre} className="feuille">
-    {morceau.xml
-      ? <PartitionXml {...props} apprendre={apprendre} />
+    {xml
+      ? <PartitionXml xml={xml} {...props} apprendre={apprendre} />
       : <PartitionMidi {...props} />}
   </div>
 }
