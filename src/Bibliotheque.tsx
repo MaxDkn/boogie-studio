@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { type Famille, familles } from './apercu'
 import { minute, type Morceau } from './jeu'
 import { ajouter, normaliser } from './collection'
@@ -7,16 +7,17 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { exporter } from './pdf'
 import Publication from './Publication'
 import { ecouter } from './piano'
+import type { Curseur } from './lecture'
 import consigne from './transcription.txt?raw'
 
 import { Button } from '@pikoloo/darwin-ui/button'
 import { SearchInput } from '@pikoloo/darwin-ui/input'
 import { Progress } from '@pikoloo/darwin-ui/progress'
 import { Table, TableHead, TableHeaderCell as Th, TableBody, TableCell as Td } from '@pikoloo/darwin-ui/table'
-import { ArrowRight, ArrowUpDown, ChevronRight, Check, Copy, FolderOpen, Star, FileDown, Library, Pencil, Play, Square, Upload, X } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, ChevronRight, Check, Copy, FolderOpen, Star, FileDown, Library, Pencil, Play, Pause, Upload, X } from 'lucide-react'
 
 function Lecture({ active }: { active: boolean }) {
-  const Icone = active ? Square : Play
+  const Icone = active ? Pause : Play
   return <Icone size={15} strokeWidth={1.5} fill="currentColor" />
 }
 
@@ -37,16 +38,28 @@ const Motif = memo(function Motif({ morceau, pas }: { morceau: Morceau, pas: num
   </svg>
 })
 
-function Progression({ morceau, joue, avancer, lire, alerter }: {
+function Progression({ morceau, joue, avancer, lire, alerter, reprise, memoriser }: {
+  reprise?: Curseur, memoriser: (id:string, curseur?:Curseur) => void
   morceau: Morceau, joue: boolean, avancer: (p:number)=>void,
   lire: (m:Morceau|null)=>void, alerter: (s:string)=>void
 }) {
-  const [temps, actualiser] = useState(0)
+  const [position, actualiser] = useState(reprise?.temps ?? 0)
   useEffect(() => {
-    actualiser(0)
-    if (joue) return ecouter(morceau, avancer, () => lire(null), 0, alerter, actualiser)
-  }, [joue, morceau, avancer, lire, alerter])
-  const position = joue ? temps : 0
+    const depart = reprise ?? {position:0}
+    actualiser(depart.temps ?? 0)
+    if (!joue) return
+    let fini = false
+    const lecteur = ecouter(morceau, avancer, () => {
+      fini = true
+      memoriser(morceau.id)
+      avancer(-1)
+      lire(null)
+    }, { depart, erreur:alerter, horloge:actualiser })
+    return () => {
+      if (!fini) memoriser(morceau.id, lecteur.curseur())
+      lecteur.fermer()
+    }
+  }, [joue, morceau, avancer, lire, alerter, reprise, memoriser])
   return <div className="progression">
     <span>{minute(Math.floor(position))}</span>
     <Progress size="sm" value={position} max={morceau.jeu.duree}/>
@@ -157,6 +170,15 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
   const [selection, choisir] = useState(etudes[0])
   const [lecture, lire] = useState<Morceau | null>(null)
   const [pas, avancer] = useState(-1)
+  const [pauses, modifierPauses] = useState(() => new Map<string, Curseur>())
+  const memoriser = useCallback((id:string, curseur?:Curseur) => {
+    modifierPauses(avant => {
+      const suite = new Map(avant)
+      if (curseur) suite.set(id, curseur)
+      else suite.delete(id)
+      return suite
+    })
+  }, [])
   const [ordre, trier] = useState('defaut')
   const [erreur, alerter] = useState(alerte)
   const [copie, indiquerCopie] = useState<'repos'|'ok'|'manuel'>('repos')
@@ -198,7 +220,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
   function basculerLecture(m: Morceau) {
     alerter('')
     choisir(m)
-    avancer(0)
+    if (lecture !== m) avancer(pauses.get(m.id)?.position ?? 0)
     lire(lecture === m ? null : m)
   }
   function ouvrir(m: Morceau) {
@@ -340,7 +362,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                 }}
                 aria-current={actif === m} onClick={() => { if (actif !== m) { lire(null); choisir(m) } }}>
                 <Td className="lecture">
-                  <Button.Icon variant="ghost" className="ecouter" aria-label={(joue ? 'Arrêter ' : 'Écouter ') + m.nom}
+                  <Button.Icon variant="ghost" className="ecouter" aria-label={(joue ? 'Mettre en pause ' : pauses.has(m.id) ? 'Reprendre ' : 'Écouter ') + m.nom}
                     onClick={e => { e.stopPropagation(); basculerLecture(m) }}><Lecture active={joue} /></Button.Icon>
                 </Td>
                 <Td>
@@ -348,7 +370,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                   <span className="mobile">{m.famille}</span>
                 </Td>
                 <Td className="famille"><i/>{m.famille}</Td>
-                <Td className="dessin"><Motif morceau={m} pas={joue ? pas : -1}/></Td>
+                <Td className="dessin"><Motif morceau={m} pas={joue ? pas : pauses.get(m.id)?.position ?? -1}/></Td>
                 <Td className="duree">{minute(m.jeu.duree)}</Td>
                 <Td className="actions">
                   <Button.Icon variant="ghost" className="ouvrir" aria-label={'Travailler ' + m.nom} onClick={() => ouvrir(m)}>
@@ -364,7 +386,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
           : dansProjet ? 'Importe une partition MusicXML ou un fichier MIDI.' : 'Aucun morceau dans cette famille.'}</div>}
       </div>
       {actif && <div className="lecteur" data-famille={actif.famille}>
-        <Button.Icon variant="primary" className="disque" aria-label={lecture ? 'Arrêter la lecture' : 'Lire le morceau'} onClick={() => basculerLecture(actif)}>
+        <Button.Icon variant="primary" className="disque" aria-label={lecture ? 'Mettre en pause la lecture' : pauses.has(actif.id) ? 'Reprendre la lecture' : 'Lire le morceau'} onClick={() => basculerLecture(actif)}>
           <Lecture active={!!lecture} />
         </Button.Icon>
         <div className="details"><strong>{actif.nom}</strong>
@@ -374,7 +396,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
           </select> : actif.famille} · {actif.mesures.length} {actif.mesures.length === 1 ? 'mesure' : 'mesures'}</span>
         </div>
         <Progression key={actif.id} morceau={actif} joue={lecture === actif}
-          avancer={avancer} lire={lire} alerter={alerter}/>
+          avancer={avancer} lire={lire} alerter={alerter} reprise={pauses.get(actif.id)} memoriser={memoriser}/>
         <Button variant="primary" className="travailler" onClick={() => ouvrir(actif)}>Travailler <ArrowRight size={16}/></Button>
       </div>}
       {info && <div role="status" className="info-pdf">{info}</div>}

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { formatEcran, formatStandard, type Morceau, type Note } from './jeu'
+import { basculerMarqueur, suiteApprentissage, type Curseur, type Reperage } from './lecture'
 import { connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
 import { PartitionMidi } from './Partition'
@@ -8,13 +9,14 @@ import { prechargerVerovio } from './musicxml'
 import Clavier from './Clavier'
 
 import { Button } from '@pikoloo/darwin-ui/button'
-import { ChevronLeft, Piano, Play, Square } from 'lucide-react'
+import { ChevronLeft, Piano, Play, Pause, Repeat2 } from 'lucide-react'
 
 type Etat = {
   mode: 'repos' | 'ecoute' | 'apprentissage' | 'termine'
   position: number
   jouees: number[]
   touches?: Note[]
+  depart?: Curseur
 }
 const debut: Etat = { mode: 'repos', position: 0, jouees: [] }
 
@@ -31,7 +33,7 @@ export default function App({ etudes, imports: initiaux, dansProjet, alerte }: P
   </>
 }
 
-function Partition({morceau, position, deplacer, apprendre}: {
+function Partition({morceau, position, deplacer, apprendre, marqueurs, marquer}: Reperage & {
   morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean
 }) {
   const cadre = useRef<HTMLDivElement>(null)
@@ -48,7 +50,7 @@ function Partition({morceau, position, deplacer, apprendre}: {
     observer.observe(element)
     return () => observer.disconnect()
   },[])
-  const props = {morceau,position,deplacer,format}
+  const props = {morceau,position,deplacer,format,marqueurs,marquer}
   return <div ref={cadre} className="feuille">
     {morceau.xml
       ? <PartitionXml {...props} apprendre={apprendre} />
@@ -70,8 +72,11 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
   }, [etapes, attendues])
   const [erreur, alerter] = useState('')
   const [etat, modifier] = useState(debut)
+  const [marqueurs, placer] = useState<number[]>([])
+  const boucle = marqueurs.length === 2 ? marqueurs : undefined
+  const lecteur = useRef<ReturnType<typeof ecouter> | null>(null)
   const [sansMidi, signaler] = useState(false)
-  const { mode, position, jouees } = etat
+  const { mode, position, jouees, depart } = etat
   const lecture = mode === 'ecoute'
   const apprendre = mode === 'apprentissage'
   const mesure = etapes[position].mesure
@@ -87,32 +92,62 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
       if (!cibles.has(n) || etape.jouees.includes(n)) return etape
       const jouees = [...etape.jouees, n]
       if (jouees.length < cibles.size) return { ...etape, jouees }
-      const suite = prochaine(p + 1)
+      const suite = suiteApprentissage(p, prochaine(p + 1), etapes.length, marqueurs, prochaine)
       if (suite >= etapes.length) return { ...debut, mode: 'termine' }
       return { ...etape, position: suite, jouees: [] }
     })
-  }, [etapes, prochaine, attendues])
+  }, [etapes, prochaine, attendues, marqueurs])
 
   useEffect(() => {
-    if (lecture) return ecouter(morceau,
-      (p, touches) => modifier({ ...debut, mode: 'ecoute', position: p, touches }),
-      () => modifier(debut), position, alerter)
-    if (apprendre) {
-      signaler(false)
-      return connecter(valider, () => signaler(true))
-    }
-  }, [lecture, apprendre, morceau, valider])
+    if (!lecture || !depart) return
+    const audio = ecouter(morceau,
+      (p, touches) => modifier(e => e.depart === depart && e.mode === 'ecoute' ? { ...e, position:p, touches } : e),
+      () => modifier(debut), { depart, marqueurs:boucle, erreur:alerter })
+    lecteur.current = audio
+    return () => { audio.fermer(); lecteur.current = null }
+  }, [lecture, depart, morceau, boucle])
+
+  const entreeMidi = useEffectEvent(valider)
+
+  useEffect(() => {
+    if (!apprendre) return
+    signaler(false)
+    return connecter(entreeMidi, () => signaler(true))
+  }, [apprendre])
 
   function cible(p: number) {
     if (!midi && !basse && p % 2 && !attendues(p).length) p--
     const n = prochaine(p)
-    return n >= etapes.length ? prochaine(0) : n
+    return n >= etapes.length ? Math.min(prochaine(0), etapes.length-1) : n
   }
 
   function deplacer(p: number) {
-    modifier(apprendre
-      ? { ...etat, position: cible(p), jouees: [] }
-      : { ...debut, position: p })
+    if (lecture) modifier({ ...debut, mode:'ecoute', position:p, depart:{position:p} })
+    else if (apprendre) modifier({ ...etat, position:cible(p), jouees:[] })
+    else modifier({ ...debut, position:p })
+  }
+
+  function marquer(p:number) {
+    const nouveaux = basculerMarqueur(marqueurs, p)
+    if (nouveaux === marqueurs) return
+    placer(nouveaux)
+    if (nouveaux.length === 2 && (position < nouveaux[0] || position > nouveaux[1])) {
+      deplacer(nouveaux[0])
+    } else if (lecture && (boucle || nouveaux.length === 2)) {
+      const reprise = lecteur.current?.curseur() ?? {position}
+      modifier({ ...etat, position:reprise.position, depart:reprise })
+    }
+  }
+
+  function basculerLecture() {
+    alerter('')
+    const reprise = lecteur.current?.curseur() ?? depart ?? {position}
+    modifier({ ...debut, mode:lecture ? 'repos' : 'ecoute', position:reprise.position, depart:reprise })
+  }
+
+  function basculerApprentissage() {
+    if (apprendre) modifier({ ...etat, mode:'repos' })
+    else modifier({ ...debut, mode:'apprentissage', position:cible(position), jouees })
   }
 
   return <div className="studio">
@@ -124,17 +159,24 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
         <input aria-label="Aller à la mesure" type="range" min="1" max={mesures.length}
           value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
         <span>{mesure + 1} / {mesures.length}</span>
+        {marqueurs.length > 0 && <div className="bornes" role="group" aria-label="Marqueurs">
+          {marqueurs.length === 2 && <Repeat2 size={16} aria-label="Boucle active" />}
+          {marqueurs.map((p,i) => <button key={p}
+            title="Aller au marqueur · Clic droit pour le retirer"
+            onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); marquer(p) }}>
+            {'AB'[i]} · {etapes[p].mesure+1}
+          </button>)}
+        </div>}
       </header>
-      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} />
+      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={apprendre} marqueurs={marqueurs} marquer={marquer} />
       <footer>
         <div className="commandes">
-          <Button variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={() => { alerter(''); modifier(lecture ? debut : { ...debut, position, mode: 'ecoute' }) }}>
-            {lecture ? <Square size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}{lecture ? 'Arrêter' : 'Écouter'}
+          <Button variant={lecture ? "primary" : "default"} aria-pressed={lecture} onClick={basculerLecture}>
+            {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
+            {lecture ? 'Pause' : depart ? 'Reprendre' : 'Écouter'}
           </Button>
-          <Button variant={apprendre ? "primary" : "default"} aria-pressed={apprendre} onClick={() => modifier(apprendre ? debut : {
-            ...debut, mode: 'apprentissage', position: cible(lecture ? 0 : position),
-          })}>
-            <Piano size={16} />Apprendre
+          <Button variant={apprendre ? "primary" : "default"} aria-pressed={apprendre} title={apprendre ? "Mettre l’apprentissage en pause" : "Apprendre à partir de la note sélectionnée"} onClick={basculerApprentissage}>
+            {apprendre ? <Pause size={15} fill="currentColor"/> : <Piano size={16} />}Apprendre
           </Button>
         </div>
         {mode === 'termine' && <small role="status">Bloc terminé</small>}

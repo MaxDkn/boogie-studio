@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import type { Reperage } from './lecture'
 import { mesuresParLigne, type Format, type PisteMidi } from './jeu'
 import { sol, fa, quatre, accolade, note } from './symboles'
 
@@ -37,14 +38,14 @@ function Tete({ x, hauteur, haut, creuse, becarre }: { x: number, hauteur: numbe
   </g>
 }
 
-type PropsMidi = { morceau: PisteMidi, position: number, deplacer: (p: number) => void }
-export function PartitionMidi({ morceau, position, deplacer, format }: PropsMidi & {format:Format}) {
+type PropsMidi = Partial<Reperage> & { morceau: PisteMidi, position: number, deplacer: (p: number) => void }
+export function PartitionMidi({ morceau, position, deplacer, format, marqueurs, marquer }: PropsMidi & {format:Format}) {
   const {colonnes, lignes:hauteur} = format
   const lignes = useMemo(() => decouper(morceau,colonnes), [morceau,colonnes])
   const page = hauteur * Math.floor((lignes.findIndex(n => n > position) - 1) / hauteur)
   return <div className="partition" style={{gridTemplateRows:'repeat('+hauteur+',minmax(0,1fr))'}}>
     {Array.from({length:hauteur},(_,k)=>page+k).filter(i => i+1 < lignes.length).map(i =>
-      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i,colonnes}}/>)}
+      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i,colonnes,marqueurs,marquer}}/>)}
   </div>
 }
 
@@ -54,7 +55,7 @@ export function decouper({mesures,jeu}:PisteMidi, colonnes=mesuresParLigne) {
   return [...lignes,jeu.etapes.length]
 }
 
-export function SystemeMidi({morceau,position,deplacer,lignes,i,colonnes=mesuresParLigne}: PropsMidi & {
+export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],marquer,colonnes=mesuresParLigne}: PropsMidi & {
   lignes:number[], i:number, colonnes?:number
 }) {
   const { mesures, jeu: { etapes } } = morceau
@@ -79,6 +80,7 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,colonnes=mesures
     <path d={`M${largeur} 40V163`} stroke="currentColor" strokeWidth="1.4" />
     {groupes.map((g,k) => {
       const p = debut+k, x = abscisse(k), actif = p === position
+      const repere = marqueurs.indexOf(p)
       const barre = mesures[g.mesure].premiere === p
       const bord = k === 0 ? 93 : (abscisse(k-1)+x)/2
       const suivant = k+1 === groupes.length ? largeur : (abscisse(k+1)+x)/2
@@ -104,7 +106,13 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,colonnes=mesures
               creuse={n.noires >= 1.65} x={x+(j && ys[j-1]-ys[j] < 9 ? direction*10 : 0)} />)}
           </g>
         })}
-        <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" cursor="pointer" onClick={() => deplacer(p)} />
+        {repere >= 0 && <g className="repere-midi" transform={`translate(${x} ${haut+14})`}>
+          <path d={`M0 9V${bas-haut-24}`} stroke="currentColor" opacity=".48" />
+          <circle r="10" fill="currentColor" />
+          <text y="4" fontSize="13" textAnchor="middle" fill="white" fontWeight="600">{'AB'[repere]}</text>
+        </g>}
+        <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" cursor="pointer"
+          onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }} />
       </g>
     })}
   </svg>

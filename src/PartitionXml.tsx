@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import type { Reperage } from './lecture'
 import type { Format, Morceau } from './jeu'
 import { graver, reperes, nettoyerSVG } from './musicxml'
 import { PartitionMidi } from './Partition'
 
-type Props = { morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
+type Props = Reperage & { morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
 type Partition = ReturnType<typeof reperes> & Awaited<ReturnType<typeof graver>>
 
-export default function PartitionXml({morceau,position,deplacer,apprendre,format}: Props) {
+export default function PartitionXml({morceau,position,deplacer,apprendre,format,marqueurs,marquer}: Props) {
   const zone = useRef<HTMLDivElement>(null)
   const [partition,afficher] = useState<Partition>()
   const [erreur,signaler] = useState(false)
+  const [balises, placer] = useState<{x:number,y:number,i:number}[]>([])
   useEffect(() => {
     let fini = false
     let liberer = () => {}
@@ -46,14 +48,55 @@ export default function PartitionXml({morceau,position,deplacer,apprendre,format
     }
     return () => actifs.forEach(n => n.removeAttribute('data-main'))
   },[partition,page,position,apprendre,morceau])
+  useLayoutEffect(() => {
+    const cadre = zone.current
+    if (!cadre || !partition || !marqueurs.length) { placer([]); return }
+    const ajuster = () => {
+      const origine = cadre.parentElement!.getBoundingClientRect()
+      placer(marqueurs.flatMap((p,i) => {
+        const note = partition.points[p].map(({id}) => elements.current.get(id)).find(Boolean)
+        if (!note) return []
+        const tete = (note.querySelector('.notehead') ?? note).getBoundingClientRect()
+        const portee = (note.closest('.staff') ?? note).getBoundingClientRect()
+        return [{x:tete.left + tete.width/2 - origine.left, y:Math.max(1,portee.top-origine.top-22), i}]
+      }))
+    }
+    ajuster()
+    const observer = new ResizeObserver(ajuster)
+    observer.observe(cadre)
+    return () => observer.disconnect()
+  },[partition,page,marqueurs])
+
+  function viser(e:MouseEvent, clicDroit=false) {
+    let note = (e.target as Element).closest('.note[id]')
+    if (clicDroit && !note) {
+      // Tolérance autour des têtes de notes, notamment sur une portée dense.
+      let distance = 24
+      for (const n of elements.current.values()) {
+        const rect = (n.querySelector('.notehead') ?? n).getBoundingClientRect()
+        const d = Math.hypot(rect.left+rect.width/2-e.clientX, rect.top+rect.height/2-e.clientY)
+        if (d < distance) { distance = d; note = n }
+      }
+    }
+    const visites = note && partition?.positions.get(note.id)
+    if (!visites?.length) return
+    const cible = visites.reduce((a,b) => Math.abs(a-position)<=Math.abs(b-position)?a:b)
+    if (clicDroit) marquer(visites.find(p => marqueurs.includes(p)) ?? cible)
+    else deplacer(cible)
+  }
+
   if (erreur) return <>
     <small role="alert">Partition indisponible. Affichage simplifié du MIDI.</small>
-    <PartitionMidi morceau={morceau} position={position} deplacer={deplacer} format={format}/>
+    <PartitionMidi {...{morceau,position,deplacer,format,marqueurs,marquer}}/>
   </>
-  return <div ref={zone} className="gravure" aria-busy={!partition}
-    aria-label={'Partition MusicXML, page '+page} onClick={e => {
-      const note = (e.target as Element).closest('.note[id]')
-      const visites = note && partition?.positions.get(note.id)
-      if (visites?.length) deplacer(visites.reduce((a,b) => Math.abs(a-position)<=Math.abs(b-position)?a:b))
-    }} />
+  return <>
+    <div ref={zone} className="gravure" aria-busy={!partition}
+      aria-label={'Partition MusicXML, page '+page}
+      onClick={e => viser(e)}
+      onContextMenu={e => { e.preventDefault(); viser(e,true) }} />
+    {balises.map(({x,y,i}) => <button key={i} className="repere-xml"
+      aria-label={'Marqueur '+ 'AB'[i]} style={{left:x,top:y}}
+      onClick={() => deplacer(marqueurs[i])}
+      onContextMenu={e => { e.preventDefault(); marquer(marqueurs[i]) }}>{'AB'[i]}</button>)}
+  </>
 }

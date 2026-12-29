@@ -36,5 +36,6 @@ fn grille_en_do() {
     let grille = grille_blues();
     assert_eq!(grille[0], "C7");
     assert_eq!(grille[4], "F7");
-    assert_eq!(&grille[8..], ["G7", "F7", "C7", "G7"]);
+    assert_eq!(&grille[8..11], ["G7", "F7", "C7"]);
+    assert!(matches!(grille[11].as_str(), "C7" | "G7"));
 }

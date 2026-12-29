@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Morceau, Note } from './jeu'
+import { parcours, type Curseur } from './lecture'
 
 export function connecter(recevoir: (n: number) => void, indisponible: () => void) {
   let actif = true
@@ -56,7 +57,7 @@ function echantillon(ctx: AudioContext, n: Note) {
   return cache.get(cle)!
 }
 
-function jouer(ctx: AudioContext, sortie: AudioNode, n: Note, son: AudioBuffer, t: number, fin: number) {
+function jouer(ctx: AudioContext, sortie: AudioNode, n: Note, son: AudioBuffer, t: number, fin: number, decalage = 0) {
   const source = ctx.createBufferSource()
   source.buffer = son
   source.playbackRate.value = 2 ** ((n.hauteur - 3 * Math.round(n.hauteur / 3)) / 12)
@@ -67,7 +68,7 @@ function jouer(ctx: AudioContext, sortie: AudioNode, n: Note, son: AudioBuffer, 
   volume.gain.setTargetAtTime(0, relache, n.hauteur < 55 ? .065 : .043)
   source.connect(volume)
   volume.connect(sortie)
-  source.start(t)
+  source.start(t, decalage * source.playbackRate.value)
   source.stop(relache + .36)
   return source
 }
@@ -79,8 +80,12 @@ export async function sonner(hauteur: number) {
   jouer(ctx, ctx.destination, n, son, ctx.currentTime, ctx.currentTime + n.fin)
 }
 
+type OptionsLecture = {
+  depart: Curseur, marqueurs?: number[], erreur: (s:string) => void, horloge?: (s:number) => void
+}
+
 export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => void, fin: () => void,
-    position = 0, erreur?: (s: string) => void, horloge?: (secondes: number) => void) {
+    { depart, marqueurs = [], erreur, horloge }: OptionsLecture) {
   const ctx = contexte()
   const bus = ctx.createGain()
   const limiteur = ctx.createDynamicsCompressor()
@@ -88,59 +93,95 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
   limiteur.ratio.value = 5
   bus.connect(limiteur)
   limiteur.connect(ctx.destination)
-  const { etapes, duree } = m.jeu
-  const debut = position === 0 ? 0 : etapes[position].debut
-  const notes = etapes.slice(position).flatMap(e => e.notes)
+  const trajet = parcours(m.jeu, depart, marqueurs)
+  const { debut, limite, premierTour, boucle, a, fin:borne, periode } = trajet
+  const { etapes } = m.jeu
+  const notes = etapes.flatMap(e => e.notes)
+  const premier = notes.filter(n => n.debut < limite && n.fin > debut &&
+    (depart.temps !== undefined || n.debut >= debut))
+  const reprises = boucle ? notes.filter(n => n.debut >= a && n.debut < borne) : []
   const sources = new Set<AudioBufferSourceNode>()
-  let annule = false, minuterie = 0
+  let annule = false, minuterie = 0, origine = Infinity
+  const ecoule = () => Math.max(0, ctx.currentTime - origine)
+  const curseur = () => trajet.curseur(ecoule())
+
   async function lancer() {
-    const sons = await Promise.all(notes.map(n => echantillon(ctx, n)))
+    const sons = new Map<Note,AudioBuffer>()
+    await Promise.all([...new Set([...premier, ...reprises])].map(async n => {
+      sons.set(n, await echantillon(ctx,n))
+    }))
     if (annule) return
-    const origine = ctx.currentTime + .025 - debut
-    let i = 0, p = position, attaque = 0, prochaineMaj = 0
-    let touches: Note[] = []
-    function boucle() {
+    origine = ctx.currentTime + .025
+    let liste = premier, debutTour = debut, finTour = limite, date = origine
+    let i = 0, prochaineMaj = 0, precedente = -1
+    let touches: Note[] = [], groupe = premier, attaqueVisuelle = 0, dernierTemps = -1
+    function actualiser() {
       if (annule) return
-      const t = ctx.currentTime - origine
-      if (t >= duree + .13) return fin()
+      const t = ecoule()
+      if (!boucle && t >= premierTour + .13) return fin()
+
+      // Programmer aussi les attaques du tour suivant avant la limite audio.
+      const horizon = ctx.currentTime + .18
+      while (date < horizon) {
+        while (i < liste.length) {
+          const n = liste[i]
+          const attaque = date + Math.max(0, n.debut-debutTour)
+          if (attaque >= horizon) break
+          const relache = date + Math.min(n.fin,finTour)-debutTour
+          const maintenant = Math.max(ctx.currentTime, attaque)
+          if (relache > maintenant) {
+            const offset = Math.max(0, maintenant-date+debutTour-n.debut)
+            const s = jouer(ctx,bus,n,sons.get(n)!,maintenant,relache,offset)
+            sources.add(s)
+            s.onended = () => sources.delete(s)
+          }
+          i++
+        }
+        if (!boucle || i < liste.length) break
+        date = liste === premier ? origine + premierTour : date + periode
+        liste = reprises
+        debutTour = a
+        finTour = borne
+        i = 0
+        if (date + periode < ctx.currentTime) date += Math.floor((ctx.currentTime-date)/periode)*periode
+      }
+
+      const { position, temps } = trajet.curseur(t)
       if (horloge && t >= prochaineMaj) {
-        horloge(Math.min(t, duree))
+        horloge(temps)
         prochaineMaj = t + .1
       }
-      while (i < notes.length && notes[i].debut < t + .18) {
-        const n = notes[i]
-        if (n.fin > t) {
-          const s = jouer(ctx, bus, n, sons[i], origine + n.debut, origine + n.fin)
-          sources.add(s)
-          s.onended = () => sources.delete(s)
-        }
-        i++
+      const passage = boucle && t >= premierTour ? reprises : premier
+      if (passage !== groupe || temps < dernierTemps) {
+        groupe = passage
+        attaqueVisuelle = 0
+        touches = []
+        precedente = -1
       }
-      const avant = touches.length
-      touches = touches.filter(n => n.relache > t)
-      let changement = touches.length !== avant
-      while (attaque < notes.length && notes[attaque].debut <= t) {
-        const n = notes[attaque++]
-        if (n.relache > t) touches.push(n)
-        changement = true
+      dernierTemps = temps
+      const actives = touches.filter(n => temps < n.relache)
+      while (attaqueVisuelle < groupe.length && groupe[attaqueVisuelle].debut <= temps) {
+        const n = groupe[attaqueVisuelle++]
+        if (temps < n.relache) actives.push(n)
       }
-      while (p + 1 < etapes.length && etapes[p+1].debut <= t) {
-        p++
-        changement = true
+      if (position !== precedente || actives.length !== touches.length || actives.some((n,k) => touches[k] !== n)) {
+        avancer(position, actives)
+        precedente = position
+        touches = actives
       }
-      if (changement) avancer(p, touches)
-      minuterie = window.setTimeout(boucle, 16)
+      minuterie = window.setTimeout(actualiser, 16)
     }
-    boucle()
+    actualiser()
   }
-  lancer().catch(() => {
-    if (!annule) { erreur?.('Impossible de charger le piano.'); fin() }
+  void lancer().catch(() => {
+    if (!annule) { erreur('Impossible de charger le piano.'); fin() }
   })
-  return () => {
+  function fermer() {
     annule = true
     clearTimeout(minuterie)
     bus.gain.setTargetAtTime(0, ctx.currentTime, .008)
     for (const source of sources) source.stop(ctx.currentTime + .05)
     window.setTimeout(() => { bus.disconnect(); limiteur.disconnect() }, 80)
   }
+  return { curseur, fermer }
 }
