@@ -44,7 +44,7 @@ nav i { margin: 0 5px }
 h1 { font-size: clamp(20px, 2vw, 26px); font-weight: 610; letter-spacing: -.03em }
 .recherche { margin-left: auto; width: clamp(170px, 21vw, 325px) }
 .importer, .travailler { font-size: 13px; border-radius: 9px }
-.liste { min-height: 0; flex: 1; overflow: auto; scrollbar-color: #b6bdc9 transparent }
+.liste { --entete: 36px; scroll-padding-top: var(--entete); min-height: 0; flex: 1; overflow: auto; scrollbar-color: #b6bdc9 transparent }
 .liste > div { overflow: visible; border: 0; border-radius: 0 }
 table { table-layout: fixed; border-collapse: separate; border-spacing: 0 }
 .liste thead {
@@ -55,7 +55,7 @@ table { table-layout: fixed; border-collapse: separate; border-spacing: 0 }
   backdrop-filter: blur(25px);
 }
 .liste th, .liste td { padding: 0 10px 0 0; border-bottom: 1px solid var(--separateur) }
-.liste th { color: var(--secondaire); font-size: 12px; height: 36px }
+.liste th { color: var(--secondaire); font-size: 12px; height: var(--entete) }
 .liste th label { position: relative; display: flex; width: fit-content; gap: 5px; align-items: center }
 .liste th label:focus-within { outline: 2px solid #78b4ff }
 .liste select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }

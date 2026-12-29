@@ -249,15 +249,35 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
     if (lecture !== m) avancer(pauses.get(m.id)?.position ?? 0)
     lire(lecture === m ? null : m)
   }
+
+  function selectionner(m: Morceau) {
+    if (m === actif) return
+    lire(null)
+    choisir(m)
+  }
+
   useRaccourcis(ouverte && !menu, e => {
     if (e.key === 'Escape' && lecture) {
       lire(null)
       return
     }
-    if (!actif || e.key !== ' ') return
+    if (!actif) return
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      const pas = e.key === 'ArrowDown' ? 1 : -1
+      const index = Math.max(0, Math.min(visibles.length - 1, visibles.indexOf(actif) + pas))
+      selectionner(visibles[index])
+      const ligne = liste.current?.querySelector('tbody')?.rows[index]
+      ligne?.focus({preventScroll:true})
+      ligne?.scrollIntoView({block:'nearest'})
+      return
+    }
+    if (e.key !== ' ' && e.key !== 'Enter') return
     if (e.target instanceof Element && e.target.closest('button:not(.ecouter, .disque), a')) return
     e.preventDefault()
-    if (!e.repeat) basculerLecture(actif)
+    if (e.repeat) return
+    if (e.key === 'Enter') ouvrir(actif)
+    else basculerLecture(actif)
   })
 
   function ouvrir(m: Morceau) {
@@ -398,7 +418,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
           <TableBody>
             {visibles.map(m => {
               const joue = m === lecture
-              return <tr key={m.id} className="piste" data-famille={m.famille}
+              return <tr key={m.id} className="piste" tabIndex={-1} data-famille={m.famille}
                 onContextMenu={e=>{
                   e.preventDefault()
                   const rect = e.currentTarget.getBoundingClientRect()
@@ -411,7 +431,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                     ouvrirMenu({m,x:rect.left+35,y:rect.top+20})
                   }
                 }}
-                aria-current={actif === m} onClick={() => { if (actif !== m) { lire(null); choisir(m) } }}>
+                aria-current={actif === m} onClick={() => selectionner(m)}>
                 <Td className="lecture">
                   <Button.Icon variant="ghost" className="ecouter" aria-label={(joue ? 'Mettre en pause ' : pauses.has(m.id) ? 'Reprendre ' : 'Écouter ') + m.nom}
                     onClick={e => { e.stopPropagation(); basculerLecture(m) }}><Lecture active={joue} /></Button.Icon>
