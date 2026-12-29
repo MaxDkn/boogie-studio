@@ -92,7 +92,7 @@ type OptionsLecture = {
   depart: Curseur, marqueurs?: number[], erreur: (s:string) => void, horloge?: (s:number) => void
 }
 
-export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => void, fin: () => void,
+export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => void, interrompre: () => void,
     { depart, marqueurs = [], erreur, horloge }: OptionsLecture) {
   const ctx = contexte()
   const bus = ctx.createGain()
@@ -102,12 +102,12 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
   bus.connect(limiteur)
   limiteur.connect(ctx.destination)
   const trajet = parcours(m.jeu, depart, marqueurs)
-  const { debut, limite, premierTour, boucle, a, fin:borne, periode } = trajet
+  const { debut, limite, premierTour, a, fin:borne, periode } = trajet
   const { etapes } = m.jeu
   const notes = etapes.flatMap(e => e.notes)
   const premier = notes.filter(n => n.debut < limite && n.fin > debut &&
     (depart.temps !== undefined || n.debut >= debut))
-  const reprises = boucle ? notes.filter(n => n.debut >= a && n.debut < borne) : []
+  const reprises = marqueurs.length === 2 ? notes.filter(n => n.debut >= a && n.debut < borne) : notes
   const sources = new Set<AudioBufferSourceNode>()
   let annule = false, minuterie = 0, origine = Infinity
   const ecoule = () => Math.max(0, ctx.currentTime - origine)
@@ -126,7 +126,6 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
     function actualiser() {
       if (annule) return
       const t = ecoule()
-      if (!boucle && t >= premierTour + .13) return fin()
 
       // Programmer aussi les attaques du tour suivant avant la limite audio.
       const horizon = ctx.currentTime + .18
@@ -145,7 +144,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
           }
           i++
         }
-        if (!boucle || i < liste.length) break
+        if (i < liste.length) break
         date = liste === premier ? origine + premierTour : date + periode
         liste = reprises
         debutTour = a
@@ -159,7 +158,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
         horloge(temps)
         prochaineMaj = t + .1
       }
-      const passage = boucle && t >= premierTour ? reprises : premier
+      const passage = t >= premierTour ? reprises : premier
       if (passage !== groupe || temps < dernierTemps) {
         groupe = passage
         attaqueVisuelle = 0
@@ -182,7 +181,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
     actualiser()
   }
   void lancer().catch(() => {
-    if (!annule) { erreur('Impossible de charger le piano.'); fin() }
+    if (!annule) { erreur('Impossible de charger le piano.'); interrompre() }
   })
   function fermer() {
     annule = true

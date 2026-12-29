@@ -124,7 +124,6 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
       </header>
       <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={!lecture} marqueurs={marqueurs} marquer={marquer} />
       <footer>
-        {mode === 'termine' && <small role="status">Bloc terminé</small>}
         {erreur && <small role="alert">{erreur}</small>}
         <Clavier complet={complet}
           gauche={touches.filter(n => n.gauche).map(n => n.hauteur)}

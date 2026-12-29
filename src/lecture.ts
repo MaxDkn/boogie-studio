@@ -19,11 +19,11 @@ export function suiteApprentissage(p:number, suivant:number, nombre:number, poin
     const retour = prochaine(points[0])
     if (retour <= points[1]) return retour
   }
-  return suivant
+  return suivant >= nombre ? prochaine(0) : suivant
 }
 
 type Etat = {
-  mode: 'pause' | 'ecoute' | 'termine'
+  mode: 'pause' | 'ecoute'
   position: number
   jouees: number[]
   touches?: Note[]
@@ -57,7 +57,6 @@ export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
     const jouees = [...etat.jouees, n]
     if (jouees.length < cibles.size) return { ...etat, mode:'pause', jouees }
     const suite = suiteApprentissage(p, prochaine(p + 1), etapes.length, marqueurs, prochaine)
-    if (suite >= etapes.length) return { ...debut, mode:'termine' }
     // Une étape validée remplace le point de reprise enregistré à la pause.
     return { ...debut, position:suite, depart:{position:suite} }
   }
@@ -66,18 +65,21 @@ export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
 
 export function parcours({etapes,duree}:Jeu, depart:Curseur, points:number[]) {
   const debut = depart.temps ?? (depart.position === 0 ? 0 : etapes[depart.position].debut)
-  const boucle = points.length === 2
-  const a = boucle ? etapes[points[0]].debut : 0
-  const fin = boucle ? etapes[points[1]+1]?.debut ?? duree : duree
+  // Sans paire de marqueurs, chaque tour reprend au début du morceau.
+  const delimite = points.length === 2
+  const premiere = delimite ? points[0] : 0
+  const derniere = delimite ? points[1] : etapes.length-1
+  const a = delimite ? etapes[premiere].debut : 0
+  const fin = etapes[derniere+1]?.debut ?? duree
   const periode = Math.max(.001, fin-a)
   // Un clic après B permet aussi d'écouter la fin du morceau avant de revenir à A.
-  const limite = boucle && depart.position <= points[1] ? fin : duree
+  const limite = depart.position <= derniere ? fin : duree
   const premierTour = Math.max(0, limite-debut)
   function curseur(ecoule:number) {
-    const reprise = boucle && ecoule >= premierTour
+    const reprise = ecoule >= premierTour
     const temps = reprise ? a + (ecoule-premierTour) % periode : Math.min(limite, debut+ecoule)
-    let bas = reprise ? points[0] : depart.position
-    let haut = reprise ? points[1] : etapes.length-1
+    let bas = reprise ? premiere : depart.position
+    let haut = reprise ? derniere : etapes.length-1
     while (bas < haut) {
       const milieu = Math.ceil((bas+haut)/2)
       if (etapes[milieu].debut <= temps) bas = milieu
@@ -85,5 +87,5 @@ export function parcours({etapes,duree}:Jeu, depart:Curseur, points:number[]) {
     }
     return { position:bas, temps }
   }
-  return { debut, limite, premierTour, boucle, a, fin, periode, curseur }
+  return { debut, limite, premierTour, a, fin, periode, curseur }
 }

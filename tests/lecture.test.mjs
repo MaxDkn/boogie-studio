@@ -41,7 +41,17 @@ test('Écoute de A à B inclus, reprise au milieu et boucle en fin de morceau', 
   const trajet = parcours(jeu, {position:2, temps:1.25}, [1,2])
   assert.deepEqual([0,.25,.75,1.25,10.25].map(t=>trajet.curseur(t).position),[2,1,2,1,1])
   assert.equal(parcours(jeu, {position:3}, [2,3]).curseur(.5).position,2)
-  assert.equal(parcours(jeu, {position:3}, [2]).curseur(.5).position,3)
+})
+
+test('Sans deux marqueurs, la lecture revient à zéro et continue après chaque tour', () => {
+  for (const points of [[],[2]]) {
+    const trajet = parcours(jeu, {position:3,temps:1.75}, points)
+    assert.deepEqual(trajet.curseur(.25), {position:0,temps:0})
+    assert.deepEqual(trajet.curseur(2.75), {position:1,temps:.5})
+    const pause = trajet.curseur(4.5)
+    assert.deepEqual(pause,{position:0,temps:.25})
+    assert.deepEqual(parcours(jeu,pause,points).curseur(.25), {position:1,temps:.5})
+  }
 })
 
 test('Apprentissage avec une note à jouer en B et des étapes à ignorer', () => {
@@ -49,7 +59,7 @@ test('Apprentissage avec une note à jouer en B et des étapes à ignorer', () =
   assert.equal(suiteApprentissage(2,3,4,[1,3],prochaine),3)
   assert.equal(suiteApprentissage(3,4,4,[1,3],prochaine),2)
   assert.equal(suiteApprentissage(2,4,5,[0,3],prochaine),0)
-  assert.equal(suiteApprentissage(3,4,4,[1],prochaine),4)
+  assert.equal(suiteApprentissage(3,4,4,[1],prochaine),0)
 })
 
 test('Web Audio reprend un son tenu et programme le tour suivant sans note après B', async t => {
@@ -85,6 +95,19 @@ test('Web Audio reprend un son tenu et programme le tour suivant sans note aprè
   temps=2
   tick()
   assert.equal(attaques.length,4)
+
+  // Départ à la dernière note, puis deux tours complets sans relancer le lecteur.
+  attaques.length = 0
+  positions.length = 0
+  const entier = ecouter({jeu}, p=>positions.push(p), assert.fail,
+    {depart:{position:3},erreur:assert.fail})
+  await new Promise(resolve=>setImmediate(resolve))
+  for (let i=1;i<=91;i++) { temps=2+i/20; tick() }
+  assert.deepEqual(attaques.map(([d])=>Math.round(d*1000)),
+    [2025,2525,3025,3525,4025,4525,5025,5525,6025,6525])
+  assert.deepEqual(positions.filter((p,i)=>p!==positions[i-1]),[3,0,1,2,3,0,1,2,3,0])
+  assert.equal(entier.curseur().position,0)
+  entier.fermer()
 })
 
 test('Dès l’ouverture et en pause, seule une bonne note déplace la reprise', () => {
@@ -101,7 +124,9 @@ test('Dès l’ouverture et en pause, seule une bonne note déplace la reprise',
   assert.equal(parcours(jeu, suite.depart, []).debut, 1)
   assert.deepEqual(valider(suite, 54, [1,2]).depart, {position:1})
   const fin = valider(pause({position:3}), 57, [])
-  assert.equal(fin.mode, 'termine')
+  assert.equal(fin.mode, 'pause')
+  assert.deepEqual(fin.depart, {position:0})
+  assert.deepEqual(fin.jouees, [])
   assert.equal(valider(fin, 48, []).position, 1)
 })
 
@@ -116,6 +141,7 @@ test('Un accord attend toutes ses notes et la pratique saute les silences', () =
   const silence = pause({position:2, temps:1.2})
   assert.equal(silence.position, 3)
   assert.equal(silence.depart.temps, 1.2)
+  assert.equal(valider(silence,62,[]).position,1)
 })
 
 test('Web MIDI est facultatif, branche les nouveaux pianos et ferme les entrées en quittant', async t => {
