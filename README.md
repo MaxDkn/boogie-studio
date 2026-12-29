@@ -113,5 +113,6 @@ npm run build
 
 ## Credits
 
+- Some patterns in the library come from [#1 Boogie Woogie Piano Improvisation](https://www.youtube.com/watch?v=TUyK9mXc_kg) by [Boogie Rocks](https://www.youtube.com/@BoogieRocks).
 - Piano playback uses the [Salamander Grand Piano samples by Alexander Holm](src/salamander/CREDITS.txt).
 - Music notation is rendered using [Verovio](https://www.verovio.org/).
