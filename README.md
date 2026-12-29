@@ -22,7 +22,7 @@ By mastering these building blocks individually and combining them creatively, y
 
 The goal is not to learn a piece, but to learn how to create music.
 
-[Explore eight types of boogie-woogie patterns and the 12-bar blues progression (in French)](BOOGIE.md)
+[Explore eight types of boogie-woogie patterns and the 12-bar blues progression (in French)](docs/BOOGIE.md)
 
 ## Features
 
@@ -41,6 +41,8 @@ The goal is not to learn a piece, but to learn how to create music.
 3. Practice it at your own pace using Learning mode.
 4. Repeat challenging passages using loop markers.
 5. Internalize the pattern and incorporate it into your improvisations.
+
+![Interactive sheet music and piano keyboard with the current notes highlighted during playback](docs/images/practice.png)
 
 ## Web and desktop applications
 
