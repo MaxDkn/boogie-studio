@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Reperage } from './lecture'
 import type { Format, Morceau } from './jeu'
 import { graver, reperes, nettoyerSVG } from './musicxml'
@@ -16,7 +16,7 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
   const [colonnes, definirColonnes] = useState<Colonne[]>([])
   const [partition,afficher] = useState<Partition>()
   const [erreur,signaler] = useState(false)
-  const [balises, placer] = useState<{x:number,y:number,p:number}[]>([])
+
   useEffect(() => {
     let fini = false
     let liberer = () => {}
@@ -56,25 +56,6 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
   },[partition,page,position,apprendre,morceau])
   useLayoutEffect(() => {
     const cadre = zone.current
-    if (!cadre || !partition || !marqueurs.length) { placer([]); return }
-    const ajuster = () => {
-      const origine = cadre.parentElement!.getBoundingClientRect()
-      placer(marqueurs.flatMap(p => {
-        const note = partition.points[p].map(({id}) => elements.current.get(id)).find(Boolean)
-        if (!note) return []
-        const tete = (note.querySelector('.notehead') ?? note).getBoundingClientRect()
-        const portee = (note.closest('.staff') ?? note).getBoundingClientRect()
-        return [{x:tete.left + tete.width/2 - origine.left, y:Math.max(1,portee.top-origine.top-22), p}]
-      }))
-    }
-    ajuster()
-    const observer = new ResizeObserver(ajuster)
-    observer.observe(cadre)
-    return () => observer.disconnect()
-  },[partition,page,marqueurs])
-
-  useLayoutEffect(() => {
-    const cadre = zone.current
     if (!cadre || !partition) { definirColonnes([]); return }
     // Mesurer une fois par mise en page, jamais à chaque déplacement de souris.
     const ajuster = () => {
@@ -107,6 +88,33 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
     return () => observer.disconnect()
   }, [partition,page])
 
+  // Le curseur reste continu sur chaque système. Seules les colonnes reçoivent les clics.
+  const lignes = useMemo(() => {
+    const groupes = new Map<Element, Colonne[]>()
+    for (const c of colonnes) {
+      const systeme = c.note.closest('.system') ?? c.note.closest('.measure')!
+      if (!groupes.has(systeme)) groupes.set(systeme, [])
+      groupes.get(systeme)!.push(c)
+    }
+    return Array.from(groupes.values(), notes => ({
+      notes,
+      gauche: Math.min(...notes.map(c => c.x - c.rayon)),
+      droite: Math.max(...notes.map(c => c.x + c.rayon)),
+      haut: Math.min(...notes.map(c => c.haut)),
+      bas: Math.max(...notes.map(c => c.bas))
+    }))
+  }, [colonnes])
+
+  const balises = marqueurs.flatMap(p => {
+    const ids = new Set(partition?.points[p]?.map(n => n.id))
+    for (const ligne of lignes) {
+      const cible = ligne.notes.find(c => ids.has(c.note.id))
+        ?? ligne.notes.find(c => c.notes.some(n => ids.has(n.id)))
+      if (cible) return [{x:cible.x, y:Math.max(0,ligne.haut-20), p}]
+    }
+    return []
+  })
+
   function survoler(colonne:Colonne, actif:boolean) {
     const haut = colonne.note.closest('.measure')?.querySelector('.staff')
     for (const note of colonne.notes) {
@@ -131,6 +139,8 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
     <div ref={zone} className="gravure" aria-busy={!partition}
       aria-label={'Partition MusicXML, page '+page}
     />
+    {lignes.map(l => <div key={'ligne-'+l.notes[0].note.id} className="curseur-xml" aria-hidden="true"
+      style={{left:l.gauche, top:l.haut, width:l.droite-l.gauche, height:l.bas-l.haut}} />)}
     {colonnes.map(c => <div key={c.note.id} className="cible-xml" aria-hidden="true"
       style={{left:c.x-c.rayon, top:c.haut, width:2*c.rayon, height:c.bas-c.haut}}
       onPointerEnter={e => { if (e.pointerType !== 'touch') survoler(c,true) }}

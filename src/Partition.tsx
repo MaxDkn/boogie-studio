@@ -78,6 +78,8 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
       {premiere.signature.split('/').map((v,j) => <text key={j} x="78" y={top+17+20*j}>{v}</text>)}
     </g>)}
     <path d={`M${largeur} 40V163`} stroke="currentColor" strokeWidth="1.4" />
+    {position >= 0 && <rect x={abscisse(0)} y={haut+23} width={abscisse(groupes.length-1)-abscisse(0)}
+      height={bas-haut-42} fill="transparent" cursor="pointer" />}
     {groupes.map((g,k) => {
       const p = debut+k, x = abscisse(k), actif = p === position
       const repere = marqueurs.includes(p)
@@ -107,7 +109,6 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
           </g>
         })}
         {repere && <g className="repere-midi" transform={`translate(${x} ${haut+14})`}>
-          <path d={`M0 9V${bas-haut-24}`} stroke="currentColor" opacity=".48" />
           <path d="M-8 -4H8L0 8Z" fill="currentColor" />
         </g>}
       </g>
