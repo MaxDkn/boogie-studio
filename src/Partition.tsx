@@ -83,14 +83,11 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
       const repere = marqueurs.includes(p)
       const barre = mesures[g.mesure].premiere === p
       const bord = k === 0 ? 93 : (abscisse(k-1)+x)/2
-      const suivant = k+1 === groupes.length ? largeur : (abscisse(k+1)+x)/2
       return <g key={p} className="temps-midi" cursor="pointer"
         onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }}>
-        <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" />
-        {position >= 0 && <rect className="survol-midi" x={x-11} y={haut+8} width="22" height={bas-haut-18} rx="11" fill="none" />}
+        <rect x={x-8} y={haut} width="16" height={bas-haut} fill="transparent" />
         {barre && k > 0 && <path d={`M${bord} 40V163`} stroke="currentColor" />}
         {(barre || !k) && <text x={k ? bord : 18} y={haut+23} fontSize="12" fill="#797974">{g.mesure+1}</text>}
-        {actif && <rect x={x-13} y={haut+8} width="26" height={bas-haut-18} fill="var(--bleu)" opacity=".09" rx="13" />}
         {[true,false].map(gauche => {
           const accord = g.notes.filter(n => n.gauche === gauche).sort((a,b) => a.hauteur - b.hauteur)
           if (!accord.length) return null
