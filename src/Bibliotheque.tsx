@@ -220,6 +220,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
       return suite
     })
   }, [])
+  const [triAuPointeur, pointerTri] = useState(false)
   const [ordre, trier] = useState('defaut')
   const [erreur, alerter] = useState(alerte)
   const [copie, indiquerCopie] = useState<'repos'|'ok'|'manuel'>('repos')
@@ -419,8 +420,10 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
             <tr>
               <Th className="lecture" aria-label="Lecture">{null}</Th>
               <Th>
-                <label>Titre <ArrowUpDown size={13}/>
-                  <select aria-label="Trier les morceaux" value={ordre} onChange={e => trier(e.target.value)}>
+                <label data-pointeur={triAuPointeur}>Titre <ArrowUpDown size={13}/>
+                  <select aria-label="Trier les morceaux" value={ordre} onChange={e => trier(e.target.value)}
+                    onPointerDown={() => pointerTri(true)} onBlur={() => pointerTri(false)}
+                    onKeyDown={() => pointerTri(false)}>
                     <option value="defaut">Ordre par défaut</option><option value="nom">Titre A–Z</option>
                     {(mobile || ordre === 'type') && <option value="type">Type de morceau</option>}
                     <option value="court">Durée croissante</option><option value="long">Durée décroissante</option>
