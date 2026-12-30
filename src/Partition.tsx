@@ -84,7 +84,10 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
       const barre = mesures[g.mesure].premiere === p
       const bord = k === 0 ? 93 : (abscisse(k-1)+x)/2
       const suivant = k+1 === groupes.length ? largeur : (abscisse(k+1)+x)/2
-      return <g key={p}>
+      return <g key={p} className="temps-midi" cursor="pointer"
+        onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }}>
+        <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" />
+        {position >= 0 && <rect className="survol-midi" x={x-11} y={haut+8} width="22" height={bas-haut-18} rx="11" fill="none" />}
         {barre && k > 0 && <path d={`M${bord} 40V163`} stroke="currentColor" />}
         {(barre || !k) && <text x={k ? bord : 18} y={haut+23} fontSize="12" fill="#797974">{g.mesure+1}</text>}
         {actif && <rect x={x-13} y={haut+8} width="26" height={bas-haut-18} fill="var(--bleu)" opacity=".09" rx="13" />}
@@ -98,7 +101,7 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
           const bout = direction > 0 ? haut-29 : bas+29
           const duree = Math.max(...accord.map(n => n.noires))
           const crochets = duree < .35 ? 2 : duree < .73 ? 1 : 0
-          return <g key={Number(gauche)} color={actif ? gauche ? 'var(--bleu)' : 'var(--orange)' : 'currentColor'}>
+          return <g key={Number(gauche)} data-portee={gauche ? 'g' : 'd'} color={actif ? gauche ? 'var(--bleu)' : 'var(--orange)' : 'currentColor'}>
             {duree < 3.5 && <path d={`M${hampe} ${direction > 0 ? bas : haut}V${bout}`} stroke="currentColor" strokeWidth="1.45" />}
             {Array.from({length: crochets}, (_,j) => <path key={j} transform={`translate(${hampe} ${bout+direction*j*6}) scale(1 ${direction})`}
               d="M0 0 C1 7 15 8 8 23 C11 11 1 11 0 7Z" fill="currentColor" />)}
@@ -110,8 +113,6 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
           <path d={`M0 9V${bas-haut-24}`} stroke="currentColor" opacity=".48" />
           <path d="M-8 -4H8L0 8Z" fill="currentColor" />
         </g>}
-        <rect x={bord} y={haut} width={suivant-bord} height={bas-haut} fill="transparent" cursor="pointer"
-          onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }} />
       </g>
     })}
   </svg>
