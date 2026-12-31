@@ -85,7 +85,7 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
       const repere = marqueurs.includes(p)
       const barre = mesures[g.mesure].premiere === p
       const bord = k === 0 ? 93 : (abscisse(k-1)+x)/2
-      return <g key={p} className="temps-midi" cursor="pointer"
+      return <g key={p} className="temps-midi" data-marqueur={g.notes.length ? p : undefined} cursor="pointer"
         onClick={() => deplacer(p)} onContextMenu={e => { e.preventDefault(); if (g.notes.length) marquer?.(p) }}>
         <rect x={x-8} y={haut} width="16" height={bas-haut} fill="transparent" />
         {barre && k > 0 && <path d={`M${bord} 40V163`} stroke="currentColor" />}

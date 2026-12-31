@@ -70,9 +70,8 @@ function Progression({ morceau, joue, avancer, lire, alerter, reprise, memoriser
 
 type Props = {
   dansProjet:boolean, alerte:string, etudes: Morceau[], imports: Morceau[], enregistrer: (p: Morceau[]) => void
-  ouverte: boolean, travailler: (m: Morceau) => void
+  mobile: boolean, ouverte: boolean, travailler: (m: Morceau) => void
 }
-const ecranMobile = window.matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 960px)')
 const groupes = ['Tous les morceaux', 'Favoris', 'Mes imports']
 
 function DeleteDialog({track, onDelete, onCancel}: {
@@ -149,7 +148,7 @@ function RenameDialog({track, tracks, onSave, onCancel}: {
   </dialog>
 }
 
-export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, imports, enregistrer, ouverte, travailler }: Props) {
+export default function Bibliotheque({ mobile, dansProjet, alerte, etudes: initiales, imports, enregistrer, ouverte, travailler }: Props) {
   const desktop = isTauri()
   const [etudes, setEtudes] = useState(initiales)
   const [deleting, setDeleting] = useState<Morceau|null>(null)
@@ -193,22 +192,14 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
   }
   const [filtre, filtrer] = useState(groupes[0])
   const [texte, rechercher] = useState('')
-  const [mobile, modeMobile] = useState(() => !desktop && ecranMobile.matches)
   useEffect(() => {
-    if (desktop) return
-    const adapter = () => {
-      modeMobile(ecranMobile.matches)
-      // Ne pas conserver une recherche ou une famille devenue invisible.
-      if (ecranMobile.matches) {
-        filtrer(groupes[0])
-        rechercher('')
-      }
+    if (mobile) {
+      filtrer(groupes[0])
+      rechercher('')
     }
-    ecranMobile.addEventListener('change', adapter)
-    return () => ecranMobile.removeEventListener('change', adapter)
-  }, [desktop])
+  }, [mobile])
   const [favoris, marquer] = useState(()=>[...etudes,...imports].filter(m=>m.favorite).map(m=>m.id))
-  const [selection, choisir] = useState<Morceau | undefined>(etudes[0] ?? imports[0])
+  const [selection, choisir] = useState<Morceau | undefined>(mobile ? undefined : etudes[0] ?? imports[0])
   const [lecture, lire] = useState<Morceau | null>(null)
   const [pas, avancer] = useState(-1)
   const [pauses, modifierPauses] = useState(() => new Map<string, Curseur>())
@@ -257,6 +248,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
   if (ordre === 'type') visibles.sort((a, b) =>
     familles.indexOf(a.famille) - familles.indexOf(b.famille) || a.nom.localeCompare(b.nom, 'fr'))
   if (ordre === 'court' || ordre === 'long') visibles.sort((a,b) => (a.jeu.duree - b.jeu.duree) * (ordre === 'court' ? 1 : -1))
+  if (mobile) visibles.sort((a,b) => Number(!!b.favorite) - Number(!!a.favorite))
   const actif = selection && visibles.includes(selection) ? selection : visibles[0]
 
   useEffect(() => { if (liste.current) liste.current.scrollTop = 0 }, [filtre, texte, ordre])

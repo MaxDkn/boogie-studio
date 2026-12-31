@@ -123,12 +123,16 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
     }
   }
 
-  function viser(note:Element, clicDroit=false) {
+  function positionNote(note:Element, repere=false) {
     const visites = partition?.positions.get(note.id)
     if (!visites?.length) return
     const cible = visites.reduce((a,b) => Math.abs(a-position)<=Math.abs(b-position)?a:b)
-    if (clicDroit) marquer(visites.find(p => marqueurs.includes(p)) ?? cible)
-    else deplacer(cible)
+    return repere ? visites.find(p => marqueurs.includes(p)) ?? cible : cible
+  }
+
+  function viser(note:Element, clicDroit=false) {
+    const p = positionNote(note,clicDroit)
+    if (p !== undefined) (clicDroit ? marquer : deplacer)(p)
   }
 
   if (erreur) return <>
@@ -141,13 +145,13 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
     />
     {lignes.map(l => <div key={'ligne-'+l.notes[0].note.id} className="curseur-xml" aria-hidden="true"
       style={{left:l.gauche, top:l.haut, width:l.droite-l.gauche, height:l.bas-l.haut}} />)}
-    {colonnes.map(c => <div key={c.note.id} className="cible-xml" aria-hidden="true"
+    {colonnes.map(c => <div key={c.note.id} className="cible-xml" data-marqueur={positionNote(c.note,true)} aria-hidden="true"
       style={{left:c.x-c.rayon, top:c.haut, width:2*c.rayon, height:c.bas-c.haut}}
       onPointerEnter={e => { if (e.pointerType !== 'touch') survoler(c,true) }}
       onPointerLeave={() => survoler(c,false)}
       onClick={() => viser(c.note)}
       onContextMenu={e => { e.preventDefault(); viser(c.note,true) }} />)}
-    {balises.map(({x,y,p}) => <button key={p} className="repere-xml"
+    {balises.map(({x,y,p}) => <button key={p} className="repere-xml" data-marqueur={p}
       aria-label={`Marqueur, mesure ${morceau.jeu.etapes[p].mesure+1}`} style={{left:x,top:y}}
       onClick={() => deplacer(p)}
       onContextMenu={e => { e.preventDefault(); marquer(p) }} />)}

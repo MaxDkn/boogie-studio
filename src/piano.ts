@@ -45,7 +45,7 @@ export function connecter(recevoir: (n: number) => void) {
 const sons = import.meta.glob<string>('./salamander/*.mp3', { eager: true, query: '?inline', import: 'default' })
 const cache = new Map<string, Promise<AudioBuffer>>()
 let audio: AudioContext | undefined
-function contexte() {
+export function contexte() {
   audio ??= new AudioContext()
   if (audio.state === 'suspended') void audio.resume()
   return audio

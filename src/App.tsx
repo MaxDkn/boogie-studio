@@ -1,7 +1,8 @@
-import { type CSSProperties, useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type MouseEvent, useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { formatEcran, formatStandard, type Morceau } from './jeu'
 import { basculerMarqueur, exercice, type Reperage } from './lecture'
-import { connecter, ecouter, sonner } from './piano'
+import { isTauri } from '@tauri-apps/api/core'
+import { contexte, connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
 import { PartitionMidi } from './Partition'
 import PartitionXml from './PartitionXml'
@@ -13,21 +14,30 @@ import { useRaccourcis } from './raccourcis'
 import { Button } from '@pikoloo/darwin-ui/button'
 import { ChevronLeft, Play, Pause } from 'lucide-react'
 
+const ecranMobile = window.matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 960px)')
+
 type Props = {etudes:Morceau[], imports:Morceau[], dansProjet:boolean, alerte:string}
 export default function App({ etudes, imports: initiaux, dansProjet, alerte }: Props) {
+  const [mobile, modeMobile] = useState(() => !isTauri() && ecranMobile.matches)
+  useEffect(() => {
+    if (isTauri()) return
+    const adapter = () => modeMobile(ecranMobile.matches)
+    ecranMobile.addEventListener('change', adapter)
+    return () => ecranMobile.removeEventListener('change', adapter)
+  }, [])
   const [imports, enregistrer] = useState(initiaux)
   const [selection, choisir] = useState<Morceau | null>(null)
   useEffect(() => { void prechargerVerovio() }, [])
 
   return <>
-    <Bibliotheque dansProjet={dansProjet} alerte={alerte} etudes={etudes} imports={imports} enregistrer={enregistrer}
+    <Bibliotheque mobile={mobile} dansProjet={dansProjet} alerte={alerte} etudes={etudes} imports={imports} enregistrer={enregistrer}
       ouverte={!selection} travailler={choisir} />
-    {selection && <Atelier morceau={selection} revenir={() => choisir(null)} />}
+    {selection && <Atelier mobile={mobile} morceau={selection} revenir={() => choisir(null)} />}
   </>
 }
 
-function Partition({morceau, position, deplacer, apprendre, marqueurs, marquer}: Reperage & {
-  morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean
+function Partition({appuyer, morceau, position, deplacer, apprendre, marqueurs, marquer}: Reperage & {
+  appuyer?: (e:MouseEvent<HTMLDivElement>)=>void, morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean
 }) {
   const cadre = useRef<HTMLDivElement>(null)
   const [format, ajuster] = useState(formatStandard)
@@ -45,14 +55,14 @@ function Partition({morceau, position, deplacer, apprendre, marqueurs, marquer}:
   },[])
   const xml = useMemo(() => partitionAffichee(morceau), [morceau])
   const props = {morceau,position,deplacer,format,marqueurs,marquer}
-  return <div ref={cadre} className="feuille">
+  return <div ref={cadre} className="feuille" onClickCapture={appuyer}>
     {xml
       ? <PartitionXml xml={xml} {...props} apprendre={apprendre} />
       : <PartitionMidi {...props} />}
   </div>
 }
 
-function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }) {
+function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morceau, revenir: () => void }) {
   const { mesures, jeu:{etapes} } = morceau
   const { complet, debut, attendues, pause, valider } = useMemo(() => exercice(morceau), [morceau])
   const [erreur, alerter] = useState('')
@@ -109,6 +119,45 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
     }
   }
 
+  const appui = useRef<{timer:number, x:number, y:number, cible?:string} | null>(null)
+  function annulerAppui() {
+    if (appui.current) window.clearTimeout(appui.current.timer)
+    appui.current = null
+  }
+  useEffect(() => annulerAppui, [mobile, lecture])
+
+  function appuyer(e:MouseEvent<HTMLDivElement>) {
+    e.stopPropagation()
+    const {clientX:x, clientY:y} = e
+    const precedent = appui.current
+    annulerAppui()
+    const cible = (e.target as Element).closest<HTMLElement>('[data-marqueur]')?.dataset.marqueur
+    if (precedent && Math.hypot(x-precedent.x, y-precedent.y) <= 24) {
+      let p = precedent.cible ?? cible
+      // Sur les petites portées, tolérer un appui entre deux colonnes de notes.
+      if (p == null) {
+        let distance = 18
+        for (const note of e.currentTarget.querySelectorAll<HTMLElement>('[data-marqueur]')) {
+          const rect = note.getBoundingClientRect()
+          const dx = Math.abs(x - (rect.left + rect.right)/2)
+          if (y >= rect.top && y <= rect.bottom && dx < distance) {
+            distance = dx
+            p = note.dataset.marqueur
+          }
+        }
+      }
+      if (p != null) marquer(Number(p))
+      return
+    }
+    // Déverrouiller le son pendant le geste utilisateur, avant le délai du double appui.
+    if (!lecture) contexte()
+    const timer = window.setTimeout(() => {
+      appui.current = null
+      basculerLecture()
+    }, 270)
+    appui.current = {timer,x,y,cible}
+  }
+
   useRaccourcis(true, e => {
     if (e.key !== ' ' && e.key !== 'Escape') return
     e.preventDefault()
@@ -118,22 +167,23 @@ function Atelier({ morceau, revenir }: { morceau: Morceau, revenir: () => void }
   })
 
   return <div className="studio">
-    <main aria-label={morceau.nom}>
+    <main aria-label={morceau.nom} onContextMenuCapture={annulerAppui}
+      onPointerDownCapture={e => { if (!(e.target as Element).closest('.feuille')) annulerAppui() }}>
       <header className="navigation">
         <Button variant="ghost" size="sm" className="retour" title="Bibliothèque (Échap)" aria-keyshortcuts="Escape" onClick={revenir}>
           <ChevronLeft size={16} /><span>Bibliothèque</span>
         </Button>
-        <Button size="sm" className="ecoute" variant={lecture ? "primary" : "default"}
+        {!mobile && <Button size="sm" className="ecoute" variant={lecture ? "primary" : "default"}
           aria-pressed={lecture} title={actionLecture+' (Espace)'} aria-keyshortcuts="Space" onClick={basculerLecture}>
           {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
           <span>{actionLecture}</span>
-        </Button>
+        </Button>}
         <input aria-label="Aller à la mesure" type="range" min="1" max={mesures.length}
           style={{'--avance': (100 * mesure / Math.max(1, mesures.length-1)) + '%'} as CSSProperties}
           value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
         <span>{mesure + 1} / {mesures.length}</span>
       </header>
-      <Partition morceau={morceau} position={position} deplacer={deplacer} apprendre={!lecture} marqueurs={marqueurs} marquer={marquer} />
+      <Partition appuyer={mobile ? appuyer : undefined} morceau={morceau} position={position} deplacer={deplacer} apprendre={!lecture} marqueurs={marqueurs} marquer={marquer} />
       <footer>
         {erreur && <small role="alert">{erreur}</small>}
         <Clavier complet={complet}

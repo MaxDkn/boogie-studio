@@ -285,7 +285,7 @@ dialog .formats { font-size:12px; color:var(--secondaire); margin-top:12px }
   .outils:has(.publier) .recherche { width: 100%; order: 2 }
 }
 
-.feuille { position: relative }
+.feuille { position: relative; touch-action: manipulation }
 .repere-midi, .repere-xml { color: #000 }
 .repere-xml {
   position: absolute; transform: translateX(-50%); width: 20px; height: 22px;
@@ -297,7 +297,7 @@ dialog .formats { font-size:12px; color:var(--secondaire); margin-top:12px }
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .repere-xml:hover::after { transform: scale(1.15) }
-@media (max-width: 640px), (pointer: coarse) and (max-width: 820px) {
+@media (max-width: 640px), (pointer: coarse) and (max-width: 960px) {
   .navigation { gap: 6px; padding: 5px 10px 5px 4px }
   .navigation button, .navigation .ecoute {
     flex: none; width: 40px; min-width: 40px; height: 40px; padding: 0;
