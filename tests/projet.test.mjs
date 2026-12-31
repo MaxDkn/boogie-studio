@@ -23,6 +23,11 @@ test('Le catalogue web suit les fichiers et les changements de famille sans emba
   creer('.import-123')
   creer('.trash')
   assert.deepEqual(readTracks(racine),[])
+  for (const [folder, label] of [['chords', 'Chords'], ['intros-endings', 'Intros & Endings']]) {
+    const path = creer(folder)
+    assert.equal(readTracks(racine)[0].famille, label)
+    rmSync(path, {recursive:true})
+  }
   const dir = creer('licks')
   writeFileSync(join(dir,'privé.txt'),'hors catalogue')
   assert.deepEqual(readTracks(racine),[{...fiche, famille:'Licks', midi:son.toString('base64'), xml:undefined}])

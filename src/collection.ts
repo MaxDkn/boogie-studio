@@ -27,7 +27,7 @@ function mesure(m: Mesure) {
 }
 
 function ancien(texte: string): Fiche[] {
-  const json = JSON.parse(texte)
+  const json = JSON.parse(texte, (cle, valeur) => cle === 'famille' && valeur === 'Accords' ? 'Chords' : valeur)
   const liste: (Etude | { nom: string, famille: "MIDI", midi: string })[] = Array.isArray(json) ? json : [json]
   if (!liste.length) throw Error('Le fichier est vide.')
   return liste.map((m, i) => {

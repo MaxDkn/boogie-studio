@@ -17,9 +17,10 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: colu
 .bibliotheque, .studio { display: flex; height: 100dvh }
 [data-famille=Mixtes] { --couleur: #ae578d }
 [data-famille=Basses] { --couleur: #447bca }
-[data-famille=Accords] { --couleur: #b57827 }
+[data-famille=Chords] { --couleur: #b57827 }
 [data-famille=Riffs] { --couleur: #8865c5 }
 [data-famille=Licks] { --couleur: #228976 }
+[data-famille="Intros & Endings"] { --couleur: #218393 }
 [data-famille=Turnarounds] { --couleur: #c95c58 }
 aside {
   flex: none;
@@ -60,7 +61,7 @@ table { table-layout: fixed; border-collapse: separate; border-spacing: 0 }
 .liste th label[data-pointeur=false]:has(select:focus-visible) { text-decoration: underline; text-underline-offset: 3px }
 .liste select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
 .liste .lecture { padding-left: var(--marge); width: calc(46px + var(--marge)) }
-.liste .famille { width: 17% }
+.liste .famille { width: max(134px, 17%) }
 .liste .dessin { width: 28%; padding-right: 4% }
 .liste .duree { width: calc(44px + var(--marge)); padding-right: var(--marge); text-align: right; white-space: nowrap }
 .piste { height: clamp(51px, 7vh, 64px); cursor: pointer }
@@ -206,7 +207,7 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
 @media (max-width: 1000px) {
   aside { width: 202px; padding-inline: 9px }
   nav button { gap: 8px; padding-inline: 9px }
-  .liste .famille { width: 112px }
+  .liste .famille { width: 134px }
   .liste .dessin { width: 23%; padding-right: 3% }
   .liste .duree { width: 58px; padding-right: 14px }
   .nom, .piste .famille { font-size: 13px }

@@ -1,4 +1,4 @@
-export const familles = ['Basses', 'Accords', 'Riffs', 'Licks', 'Turnarounds', 'Mixtes'] as const
+export const familles = ['Basses', 'Chords', 'Riffs', 'Licks', 'Turnarounds', 'Intros & Endings', 'Mixtes'] as const
 export type Famille = typeof familles[number]
 export type Mesure = { accord: string, basse: number[], dessus: number[][] }
 export type Etude = { nom: string, famille: Famille, mesures: Mesure[], shuffle?: boolean }

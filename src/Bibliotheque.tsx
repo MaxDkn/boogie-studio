@@ -457,7 +457,7 @@ export default function Bibliotheque({ dansProjet, alerte, etudes: initiales, im
                     onClick={e => { e.stopPropagation(); basculerLecture(m) }}><Lecture active={joue} /></Button.Icon>
                 </Td>
                 <Td>
-                  <button className="nom" title={m.nom} onClick={() => ouvrir(m)}>
+                  <button className="nom" onClick={() => ouvrir(m)}>
                     {m.nom}
                     <span className="mobile">{m.famille}</span>
                   </button>

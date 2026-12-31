@@ -8,12 +8,13 @@ use std::{
 };
 use tauri::Manager;
 
-pub(crate) const FOLDERS: [(&str, &str); 6] = [
+pub(crate) const FOLDERS: [(&str, &str); 7] = [
     ("Basses", "bass"),
-    ("Accords", "chords"),
+    ("Chords", "chords"),
     ("Riffs", "riffs"),
     ("Licks", "licks"),
     ("Turnarounds", "turnarounds"),
+    ("Intros & Endings", "intros-endings"),
     ("Mixtes", "mixed"),
 ];
 pub(crate) static ACCES: Mutex<()> = Mutex::new(());
@@ -200,7 +201,7 @@ fn lire(root: &Path) -> Resultat<(Vec<Fiche>, Vec<String>)> {
     if old.is_dir() && !old.is_symlink() {
         let mut lot = Vec::new();
         for (famille, _) in FOLDERS {
-            let dir = old.join(famille);
+            let dir = old.join(if famille == "Chords" { "Accords" } else { famille });
             if dir.is_symlink() || !dir.is_dir() {
                 continue;
             }
@@ -597,6 +598,7 @@ fn migrate_project_imports_without_overwriting_edits() {
     let (mut fiches, alertes) = lire(&root).unwrap();
     assert!(alertes.is_empty());
     assert_eq!(fiches.len(), 1);
+    assert_eq!(fiches[0].famille, "Chords");
     let dest = root.join("chords/roll-in-c--abc");
     assert_eq!(fs::read(dest.join("track.mid")).unwrap(), b"MThd-test");
     assert!(dest.join("metadata.json").exists());

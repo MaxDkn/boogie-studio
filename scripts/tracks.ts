@@ -4,7 +4,8 @@ import type { Famille } from '../src/apercu.ts'
 import type { Fiche } from '../src/jeu.ts'
 
 const folders: Record<Famille,string> = {
-  Basses:'bass', Accords:'chords', Riffs:'riffs', Licks:'licks', Turnarounds:'turnarounds', Mixtes:'mixed',
+  Basses:'bass', Chords:'chords', Riffs:'riffs', Licks:'licks', Turnarounds:'turnarounds',
+  'Intros & Endings':'intros-endings', Mixtes:'mixed',
 }
 
 // Ne distribuer que les trois fichiers du format Tauri, jamais le dossier entier.

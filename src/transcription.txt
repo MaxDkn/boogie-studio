@@ -20,6 +20,6 @@ Partition .musicxml — Reprends la sobriété de Baseline.
 
 Interprétation .mid — Une piste par main, mêmes notes que la partition. Joue le shuffle (contretemps aux deux tiers du temps). Varie les vélocités et les durées pour restituer les accents et le phrasé. Vérifie que les deux fichiers couvrent exactement le même multiple de 12 mesures.
 
-Livre les deux fichiers téléchargeables sous un même titre anglais court. Préfixe-le par [Basses], [Accords], [Riffs], [Licks], [Turnarounds] ou [Mixtes]. Pour plusieurs familles, utilise un seul préfixe combiné comme [Riffs + Licks]. La basse d’accompagnement ne compte pas.
+Livre les deux fichiers téléchargeables sous un même titre anglais court. Préfixe-le par [Basses], [Chords], [Riffs], [Licks], [Turnarounds], [Intros & Endings] ou [Mixtes]. Pour plusieurs familles, utilise un seul préfixe combiné comme [Riffs + Licks]. La basse d’accompagnement ne compte pas.
 
 Si possible, fournis aussi un MP3 piano rendu depuis ce MIDI pour l’écoute. Réponds avec les fichiers et le nombre de mesures, sans détailler ton analyse.

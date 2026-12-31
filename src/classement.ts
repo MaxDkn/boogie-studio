@@ -5,10 +5,11 @@ export const normaliser = (s:string) => s.normalize('NFD').replace(/[\u0300-\u03
 
 const mots: Record<Famille, RegExp> = {
   Basses: /\b(?:basses?|bass|basslines?)\b/,
-  Accords: /\b(?:accords?|chords?)\b/,
+  Chords: /\b(?:accords?|chords?)\b/,
   Riffs: /\briffs?\b/,
   Licks: /\blicks?\b/,
   Turnarounds: /\bturn[ -]?arounds?\b/,
+  'Intros & Endings': /\b(?:intros?|introductions?|endings?|outros?|codas?)\b/,
   Mixtes: /\b(?:mixtes?|mix|mixed|medleys?|melanges?)\b/,
 }
 
@@ -44,7 +45,7 @@ export function estimer(etapes:Etape[]): Famille {
     mesures.set(e.mesure,ligne)
   }
   if (!attaques) return 'Basses'
-  if (accords >= attaques * .65) return 'Accords'
+  if (accords >= attaques * .65) return 'Chords'
   const lignes = [...mesures.values()]
   const blocsAccords = lignes.some(l=>l.length>=2 && l.every(n=>n.includes('+')))
   const blocsMelodie = lignes.some(l=>l.length>=3 && l.every(n=>!n.includes('+')))
