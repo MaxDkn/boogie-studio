@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useRaccourcis } from './raccourcis'
 
 const piano = Array.from({ length: 88 }, (_, i) => i + 21)
@@ -9,7 +9,7 @@ const noms = ['Do', 'Ré♭', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Sol♭', 'Sol', 'La�
 const doCentral = 60
 const lettres = 'QZSEDFTGYHUJK'
 
-type Props = { complet: boolean, gauche: number[], droite: number[], jouer: (n: number) => void }
+type Props = { complet: boolean, gauche: number[], droite: number[], jouer: (n: number, enfoncee:boolean) => void }
 
 export default function Clavier({ complet, gauche, droite, jouer }: Props) {
   const blanches = complet ? piano : central
@@ -17,14 +17,20 @@ export default function Clavier({ complet, gauche, droite, jouer }: Props) {
   const positions = useRef(new Map<string, {x:number, y:number}>())
   const [actives, afficher] = useState<number[]>([])
   function appuyer(id:string, n:number) {
-    if (appuis.current.get(id) === n) return
+    const avant = appuis.current.get(id)
+    if (avant === n) return
+    if (avant !== undefined) jouer(avant, false)
     appuis.current.set(id, n)
     afficher([...appuis.current.values()])
-    jouer(n)
+    jouer(n, true)
   }
   function relacher(id:string) {
     positions.current.delete(id)
-    if (appuis.current.delete(id)) afficher([...appuis.current.values()])
+    const n = appuis.current.get(id)
+    if (n === undefined) return
+    appuis.current.delete(id)
+    afficher([...appuis.current.values()])
+    jouer(n, false)
   }
   useRaccourcis(true, e => {
     const index = e.key.length === 1 ? lettres.indexOf(e.key.toUpperCase()) : -1
@@ -32,9 +38,12 @@ export default function Clavier({ complet, gauche, droite, jouer }: Props) {
     e.preventDefault()
     if (!e.repeat) appuyer(e.code || e.key.toUpperCase(), doCentral + index)
   })
+  const lever = useEffectEvent((e:KeyboardEvent) => relacher(e.code || e.key.toUpperCase()))
+  const vider = useEffectEvent(() => {
+    for (const id of appuis.current.keys()) relacher(id)
+    positions.current.clear()
+  })
   useEffect(() => {
-    const lever = (e:KeyboardEvent) => relacher(e.code || e.key.toUpperCase())
-    const vider = () => { appuis.current.clear(); positions.current.clear(); afficher([]) }
     window.addEventListener('keyup', lever)
     window.addEventListener('blur', vider)
     return () => {
@@ -53,11 +62,11 @@ export default function Clavier({ complet, gauche, droite, jouer }: Props) {
       className: actives.includes(n) ? 'appui' : undefined,
       fill: gauche.includes(n) ? 'var(--bleu)' : droite.includes(n) || actives.includes(n) ? 'var(--orange)' : repos,
       // Le clic synthétique des outils d’accessibilité ne passe pas par pointerdown.
-      onClick: (e: React.MouseEvent) => { if (!e.detail) jouer(n) },
+      onClick: (e: React.MouseEvent) => { if (!e.detail) { jouer(n, true); jouer(n, false) } },
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === 'Enter') {
           e.preventDefault()
-          if (!e.repeat) jouer(n)
+          if (!e.repeat) appuyer(e.code || e.key.toUpperCase(), n)
         }
       },
     }

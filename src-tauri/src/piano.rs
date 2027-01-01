@@ -4,9 +4,10 @@ use tauri::{ipc::Channel, State};
 
 pub type Entrees = Mutex<Vec<MidiInputConnection<()>>>;
 
-fn note_jouee(message: &[u8]) -> Option<u8> {
+fn note_jouee(message: &[u8]) -> Option<(u8, bool)> {
     match message {
-        [statut, note, vitesse] if statut & 0xf0 == 0x90 && *vitesse > 0 => Some(*note),
+        [statut, note, vitesse] if statut & 0xf0 == 0x90 => Some((*note, *vitesse > 0)),
+        [statut, note, _] if statut & 0xf0 == 0x80 => Some((*note, false)),
         _ => None,
     }
 }
@@ -18,7 +19,7 @@ pub fn fermer_midi(entrees: State<'_, Entrees>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn ecouter_midi(entrees: State<'_, Entrees>, canal: Channel<u8>) -> Result<(), String> {
+pub fn ecouter_midi(entrees: State<'_, Entrees>, canal: Channel<(u8, bool)>) -> Result<(), String> {
     let mut connexions = entrees.lock().map_err(|e| e.to_string())?;
     connexions.clear();
     let piano = || MidiInput::new("Boogie Studio").map_err(|e| e.to_string());
@@ -45,10 +46,10 @@ pub fn ecouter_midi(entrees: State<'_, Entrees>, canal: Channel<u8>) -> Result<(
 }
 
 #[test]
-fn seules_les_attaques_comptent() {
-    assert_eq!(note_jouee(&[0x91, 48, 80]), Some(48));
-    assert_eq!(note_jouee(&[0x90, 48, 0]), None);
-    assert_eq!(note_jouee(&[0x80, 48, 60]), None);
+fn attaques_et_relachements() {
+    assert_eq!(note_jouee(&[0x91, 48, 80]), Some((48, true)));
+    assert_eq!(note_jouee(&[0x90, 48, 0]), Some((48, false)));
+    assert_eq!(note_jouee(&[0x80, 48, 60]), Some((48, false)));
     assert_eq!(note_jouee(&[0xb0, 64, 127]), None);
     assert_eq!(note_jouee(&[0xf8]), None);
 }

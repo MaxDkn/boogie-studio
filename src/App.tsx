@@ -1,6 +1,6 @@
 import { type CSSProperties, type MouseEvent, useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { formatEcran, formatStandard, type Morceau } from './jeu'
-import { basculerMarqueur, exercice, type Reperage } from './lecture'
+import { basculerMarqueur, exercice, toleranceAccord, type Reperage } from './lecture'
 import { isTauri } from '@tauri-apps/api/core'
 import { contexte, connecter, ecouter, sonner } from './piano'
 import Bibliotheque from './Bibliotheque'
@@ -89,9 +89,20 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
     }
   }
 
-  function jouer(n:number) {
-    modifier(e => valider(e, n, marqueurs))
+  function jouer(n:number, enfoncee:boolean) {
+    const instant = performance.now()
+    modifier(e => valider(e, n, marqueurs, enfoncee, instant))
   }
+
+  // Réafficher toutes les touches à jouer dès qu’un accord incomplet expire.
+  const attaque = etat.premiereAttaque
+  useEffect(() => {
+    if (attaque === undefined) return
+    const timer = window.setTimeout(() => {
+      modifier(e => e.premiereAttaque === attaque ? {...e, jouees:[], premiereAttaque:undefined} : e)
+    }, Math.ceil(attaque + toleranceAccord - performance.now()) + 1)
+    return () => window.clearTimeout(timer)
+  }, [attaque])
 
   const terminer = useEffectEvent(() => modifier(debut))
   useEffect(() => {
@@ -107,8 +118,8 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
     lecteur.current?.reglerMains(droiteSeule)
   }, [droiteSeule, lecture, depart, morceau, boucle])
 
-  const entreeMidi = useEffectEvent((n:number) => {
-    if (!lecture) jouer(n)
+  const entreeMidi = useEffectEvent((n:number, enfoncee:boolean) => {
+    if (!lecture) jouer(n, enfoncee)
   })
   useEffect(() => connecter(entreeMidi), [])
 
@@ -213,7 +224,10 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
         <Clavier complet={complet}
           gauche={touches.filter(n => n.gauche).map(n => n.hauteur)}
           droite={touches.filter(n => !n.gauche).map(n => n.hauteur)}
-          jouer={n => { void sonner(n).catch(() => alerter('Impossible de charger le piano.')); jouer(n) }} />
+          jouer={(n, enfoncee) => {
+            jouer(n, enfoncee)
+            if (enfoncee) void sonner(n).catch(() => alerter('Impossible de charger le piano.'))
+          }} />
       </footer>
     </main>
   </div>

@@ -22,10 +22,14 @@ export function suiteApprentissage(p:number, suivant:number, nombre:number, poin
   return suivant >= nombre ? prochaine(0) : suivant
 }
 
+// En millisecondes, de la première à la dernière attaque de l’accord.
+export const toleranceAccord = 120
+
 type Etat = {
   mode: 'pause' | 'ecoute'
   position: number
   jouees: number[]
+  premiereAttaque?: number
   touches?: Note[]
   depart?: Curseur
 }
@@ -49,13 +53,21 @@ export function exercice({jeu:{etapes}, origine}: Morceau, droiteSeule=false) {
     return { ...debut, position:horsBoucle || cible >= etapes.length ? p : cible, depart }
   }
 
-  function valider(etat:Etat, n:number, marqueurs:number[]): Etat {
-    if (etat.mode === 'ecoute' || etat.jouees.includes(n)) return etat
+  function valider(etat:Etat, n:number, marqueurs:number[], enfoncee=true, instant=performance.now()): Etat {
+    if (etat.mode === 'ecoute') return etat
+    if (!enfoncee) {
+      if (!etat.jouees.includes(n)) return etat
+      const jouees = etat.jouees.filter(note => note !== n)
+      return { ...etat, jouees, premiereAttaque:jouees.length ? etat.premiereAttaque : undefined }
+    }
     const p = etat.position
     const cibles = new Set(attendues(p).map(note => note.hauteur))
     if (!cibles.has(n)) return etat
-    const jouees = [...etat.jouees, n]
-    if (jouees.length < cibles.size) return { ...etat, jouees }
+    const expire = etat.premiereAttaque === undefined || instant - etat.premiereAttaque > toleranceAccord
+    const tenues = expire ? [] : etat.jouees
+    if (tenues.includes(n)) return etat
+    const jouees = [...tenues, n]
+    if (jouees.length < cibles.size) return { ...etat, jouees, premiereAttaque:expire ? instant : etat.premiereAttaque }
     const suite = suiteApprentissage(p, prochaine(p+1), etapes.length, marqueurs, prochaine)
     return { ...debut, position:suite, depart:{position:suite} }
   }

@@ -2,15 +2,15 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Morceau, Note } from './jeu'
 import { parcours, type Curseur } from './lecture'
 
-export function connecter(recevoir: (n: number) => void) {
+export function connecter(recevoir: (n: number, enfoncee:boolean) => void) {
   const ecoute = new AbortController()
   const { signal } = ecoute
-  const transmettre = (n: number) => { if (!signal.aborted) recevoir(n) }
+  const transmettre = (n:number, enfoncee:boolean) => { if (!signal.aborted) recevoir(n, enfoncee) }
 
   if (isTauri()) {
     // Réévaluer les entrées au retour des réglages Bluetooth, sans scrutation périodique.
     const brancher = () => {
-      const canal = new Channel<number>(transmettre)
+      const canal = new Channel<[number, boolean]>(([n, enfoncee]) => transmettre(n, enfoncee))
       void invoke('ecouter_midi', { canal }).catch(() => {})
     }
     brancher()
@@ -26,7 +26,9 @@ export function connecter(recevoir: (n: number) => void) {
     const midi = await navigator.requestMIDIAccess()
     if (signal.aborted) return
     function touche({ data }: MIDIMessageEvent) {
-      if (data && (data[0] & 0xf0) === 0x90 && data[2] > 0) transmettre(data[1])
+      if (!data || data.length < 3) return
+      const type = data[0] & 0xf0
+      if (type === 0x90 || type === 0x80) transmettre(data[1], type === 0x90 && data[2] > 0)
     }
     function brancher() {
       midi.inputs.forEach(entree => entree.addEventListener('midimessage', touche, { signal }))

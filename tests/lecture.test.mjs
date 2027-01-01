@@ -206,7 +206,7 @@ test('Web MIDI est facultatif, branche les nouveaux pianos et ferme les entrées
   const midi = Object.assign(new EventTarget(), {inputs:new Map()})
   navigateur.requestMIDIAccess = async () => midi
   const notes = []
-  const fermer = connecter(n => notes.push(n))
+  const fermer = connecter((n,bas) => notes.push([n,bas]))
   await attentes()
   let ferme = false
   const piano = Object.assign(new EventTarget(), {close:async () => { ferme = true }})
@@ -214,12 +214,14 @@ test('Web MIDI est facultatif, branche les nouveaux pianos et ferme les entrées
   midi.dispatchEvent(new Event('statechange'))
   midi.dispatchEvent(new Event('statechange'))
   const jouer = data => piano.dispatchEvent(Object.assign(new Event('midimessage'), {data}))
+  jouer([0x90, 48, 90])
   jouer([0x90, 48, 0])
+  jouer([0xb0, 64, 127])
   jouer([0x80, 48, 80])
   jouer([0x91, 48, 80])
   fermer()
   jouer([0x91, 51, 80])
-  assert.deepEqual(notes, [48])
+  assert.deepEqual(notes, [[48,true],[48,false],[48,false],[48,true]])
   assert.ok(ferme)
 })
 
@@ -278,4 +280,27 @@ test('Le changement de main conserve le point de reprise et utilise la portée m
   assert.equal(ensemble.attendues(2).length,2)
   assert.equal(droite.attendues(2).length,1)
   assert.equal(exercice({jeu:{etapes:etapes.slice(0,1)}},true).disponible,false)
+})
+
+test('Un accord exige des touches enfoncées ensemble, y compris en main droite seule', () => {
+  const etapes = [[48,60,64],[62]].map(notes => ({
+    notes:notes.map(hauteur => ({hauteur,gauche:hauteur<60}))
+  }))
+  const morceau = {jeu:{etapes},origine:'paire'}
+  const {debut,valider} = exercice(morceau,true)
+  const attaque = valider(debut,60,[],true,0)
+  const levee = valider(attaque,60,[],false,30)
+  assert.deepEqual(levee.jouees,[])
+  const seule = valider(levee,64,[],true,45)
+  assert.equal(seule.position,0)
+  assert.equal(valider(seule,60,[],true,105).position,1)
+  const tard = valider(attaque,64,[],true,250)
+  assert.equal(tard.position,0)
+  assert.deepEqual(tard.jouees,[64])
+  const duo = exercice(morceau)
+  const jouer = (e,n,t) => duo.valider(e,n,[],true,t)
+  const debutAccord = jouer(jouer(duo.debut,48,0),60,70)
+  assert.equal(jouer(debutAccord,64,140).position,0)
+  assert.equal(jouer(debutAccord,64,100).position,1)
+  assert.equal(duo.valider(jouer(debutAccord,64,100),64,[],false,110).position,1)
 })
