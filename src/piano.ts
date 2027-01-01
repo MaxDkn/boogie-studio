@@ -96,6 +96,12 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
     { depart, marqueurs = [], boucler = true, erreur, horloge }: OptionsLecture) {
   const ctx = contexte()
   const bus = ctx.createGain()
+  // Séparer la basse pour changer de main sans interrompre les notes déjà programmées.
+  const basse = ctx.createGain()
+  basse.connect(bus)
+  function reglerMains(droiteSeule:boolean) {
+    basse.gain.setTargetAtTime(droiteSeule ? 0 : 1, ctx.currentTime, .004)
+  }
   const limiteur = ctx.createDynamicsCompressor()
   limiteur.threshold.value = -9
   limiteur.ratio.value = 5
@@ -142,7 +148,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
           const maintenant = Math.max(ctx.currentTime, attaque)
           if (relache > maintenant) {
             const offset = Math.max(0, maintenant-date+debutTour-n.debut)
-            const s = jouer(ctx,bus,n,sons.get(n)!,maintenant,relache,offset)
+            const s = jouer(ctx,n.gauche ? basse : bus,n,sons.get(n)!,maintenant,relache,offset)
             sources.add(s)
             s.onended = () => sources.delete(s)
           }
@@ -192,7 +198,7 @@ export function ecouter(m: Morceau, avancer: (p: number, touches: Note[]) => voi
     clearTimeout(minuterie)
     bus.gain.setTargetAtTime(0, ctx.currentTime, .008)
     for (const source of sources) source.stop(ctx.currentTime + .05)
-    window.setTimeout(() => { bus.disconnect(); limiteur.disconnect() }, 80)
+    window.setTimeout(() => { basse.disconnect(); bus.disconnect(); limiteur.disconnect() }, 80)
   }
-  return { curseur, fermer }
+  return { curseur, fermer, reglerMains }
 }

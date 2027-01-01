@@ -73,15 +73,16 @@ test('Web Audio reprend un son tenu et programme le tour suivant sans note aprè
   const { ecouter } = await vite.ssrLoadModule('/src/piano.ts')
   const attaques = [], positions = []
   let temps = 0, tick
-  const node = {connect(){},disconnect(){}}
+  const routage = []
+  const node = {connect(sortie){this.sortie = sortie},disconnect(){}}
   globalThis.window = { setTimeout(fn,ms){ if (ms===16) tick=fn } }
   globalThis.AudioContext = class {
     get currentTime(){ return temps }
-    createGain(){ return {...node,gain:{setTargetAtTime(){},setValueAtTime(){}}} }
+    createGain(){ return {...node,gain:{value:1,setTargetAtTime(v){this.value=v},setValueAtTime(){}}} }
     createDynamicsCompressor(){ return {...node,threshold:{},ratio:{}} }
     decodeAudioData(){ return Promise.resolve({}) }
     createBufferSource(){
-      return {...node,playbackRate:{},stop(){},start(date,offset){attaques.push([date,offset])}}
+      return {...node,playbackRate:{},stop(){},start(date,offset){attaques.push([date,offset]); routage.push(this.sortie.sortie)}}
     }
   }
   const lecture = ecouter({jeu}, (p,touches)=>positions.push([p,touches.length]), assert.fail,
@@ -108,6 +109,28 @@ test('Web Audio reprend un son tenu et programme le tour suivant sans note aprè
   assert.deepEqual(positions.filter((p,i)=>p!==positions[i-1]),[3,0,1,2,3,0,1,2,3,0])
   assert.equal(entier.curseur().position,0)
   entier.fermer()
+
+  // Un changement de main agit sur les sons en cours, sans relancer le morceau.
+  const accord = {jeu:{...jeu,etapes:jeu.etapes.map(e => ({...e,notes:[
+    {...e.notes[0],gauche:true}, {...e.notes[0],gauche:false,hauteur:72},
+  ]}))}}
+  routage.length = 0
+  const duo = ecouter(accord, ()=>{}, assert.fail, {depart:{position:0},erreur:assert.fail})
+  duo.reglerMains(true)
+  await new Promise(resolve=>setImmediate(resolve))
+  const [basse,melodie] = routage
+  assert.equal(basse.sortie,melodie)
+  assert.deepEqual([basse.gain.value,melodie.gain.value],[0,1])
+  temps += .6
+  tick()
+  const avant = duo.curseur()
+  assert.equal(avant.position,1)
+  duo.reglerMains(false)
+  assert.deepEqual([basse.gain.value,melodie.gain.value],[1,1])
+  duo.reglerMains(true)
+  assert.deepEqual([basse.gain.value,melodie.gain.value],[0,1])
+  assert.deepEqual(duo.curseur(),avant)
+  duo.fermer()
 
   // Un aperçu, même repris en cours de morceau, ne programme jamais le tour suivant.
   for (const [depart, nombre, duree] of [[{position:0},4,2],[{position:2,temps:1.25},2,.75]]) {

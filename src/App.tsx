@@ -77,7 +77,9 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
   const lecture = mode === 'ecoute'
   const actionLecture = lecture ? 'Pause' : depart ? 'Reprendre' : 'Écouter'
   const mesure = etapes[position].mesure
-  const touches = lecture ? etat.touches ?? [] : attendues(position).filter(n => !jouees.includes(n.hauteur))
+  const touches = lecture
+    ? (etat.touches ?? []).filter(n => !droiteSeule || !n.gauche)
+    : attendues(position).filter(n => !jouees.includes(n.hauteur))
 
   function changerMains() {
     choisirDroite(!droiteSeule)
@@ -100,6 +102,10 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
     lecteur.current = audio
     return () => { audio.fermer(); lecteur.current = null }
   }, [lecture, depart, morceau, boucle])
+
+  useEffect(() => {
+    lecteur.current?.reglerMains(droiteSeule)
+  }, [droiteSeule, lecture, depart, morceau, boucle])
 
   const entreeMidi = useEffectEvent((n:number) => {
     if (!lecture) jouer(n)
@@ -201,7 +207,7 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
           value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
         <span>{mesure + 1} / {mesures.length}</span>
       </header>
-      <Partition appuyer={mobile ? appuyer : undefined} morceau={morceau} position={position} deplacer={deplacer} droiteSeule={!lecture && droiteSeule} marqueurs={marqueurs} marquer={marquer} />
+      <Partition appuyer={mobile ? appuyer : undefined} morceau={morceau} position={position} deplacer={deplacer} droiteSeule={droiteSeule} marqueurs={marqueurs} marquer={marquer} />
       <footer>
         {erreur && <small role="alert">{erreur}</small>}
         <Clavier complet={complet}
