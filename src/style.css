@@ -149,6 +149,12 @@ dialog p { color: #515866; line-height: 1.55; margin: 16px 0 4px }
 }
 .studio main { overflow: auto }
 .navigation { padding-block: 9px; gap: 16px }
+.navigation button.mains {
+  width: 40px; min-width: 40px; padding: 0; gap: 1px; color: var(--encre);
+}
+.navigation .main-gauche { transform: scaleX(-1) }
+.navigation .mains[aria-pressed=true] { color: var(--orange) }
+.navigation .mains[aria-pressed=true] svg { width: 21px; height: 21px }
 .navigation input {
   flex: 1; min-width: 0; height: 26px; cursor: pointer;
   appearance: none; background: transparent; padding: 0; margin: 0;

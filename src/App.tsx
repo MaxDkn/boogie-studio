@@ -12,7 +12,7 @@ import Clavier from './Clavier'
 import { useRaccourcis } from './raccourcis'
 
 import { Button } from '@pikoloo/darwin-ui/button'
-import { ChevronLeft, Play, Pause } from 'lucide-react'
+import { ChevronLeft, Hand, Play, Pause } from 'lucide-react'
 
 const ecranMobile = window.matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 960px)')
 
@@ -36,8 +36,8 @@ export default function App({ etudes, imports: initiaux, dansProjet, alerte }: P
   </>
 }
 
-function Partition({appuyer, morceau, position, deplacer, apprendre, marqueurs, marquer}: Reperage & {
-  appuyer?: (e:MouseEvent<HTMLDivElement>)=>void, morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean
+function Partition({appuyer, morceau, position, deplacer, droiteSeule, marqueurs, marquer}: Reperage & {
+  appuyer?: (e:MouseEvent<HTMLDivElement>)=>void, morceau:Morceau, position:number, deplacer:(p:number)=>void, droiteSeule:boolean
 }) {
   const cadre = useRef<HTMLDivElement>(null)
   const [format, ajuster] = useState(formatStandard)
@@ -54,17 +54,20 @@ function Partition({appuyer, morceau, position, deplacer, apprendre, marqueurs, 
     return () => observer.disconnect()
   },[])
   const xml = useMemo(() => partitionAffichee(morceau), [morceau])
-  const props = {morceau,position,deplacer,format,marqueurs,marquer}
+  const props = {morceau,position,deplacer,format,marqueurs,marquer,droiteSeule}
   return <div ref={cadre} className="feuille" onClickCapture={appuyer}>
     {xml
-      ? <PartitionXml xml={xml} {...props} apprendre={apprendre} />
+      ? <PartitionXml xml={xml} {...props} />
       : <PartitionMidi {...props} />}
   </div>
 }
 
 function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morceau, revenir: () => void }) {
   const { mesures, jeu:{etapes} } = morceau
-  const { complet, debut, attendues, pause, valider } = useMemo(() => exercice(morceau), [morceau])
+  const ensemble = useMemo(() => exercice(morceau), [morceau])
+  const droite = useMemo(() => exercice(morceau, true), [morceau])
+  const [droiteSeule, choisirDroite] = useState(false)
+  const { complet, debut, attendues, pause, valider } = droiteSeule ? droite : ensemble
   const [erreur, alerter] = useState('')
   const [etat, modifier] = useState(debut)
   const [marqueurs, placer] = useState<number[]>([])
@@ -76,34 +79,43 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
   const mesure = etapes[position].mesure
   const touches = lecture ? etat.touches ?? [] : attendues(position).filter(n => !jouees.includes(n.hauteur))
 
-  function jouer(n:number, clavier = false) {
-    modifier(e => valider(e, n, marqueurs, clavier))
+  function changerMains() {
+    choisirDroite(!droiteSeule)
+    if (!lecture) {
+      const suivant = droiteSeule ? ensemble : droite
+      modifier(suivant.pause(depart ?? {position}, marqueurs))
+    }
   }
 
+  function jouer(n:number) {
+    modifier(e => valider(e, n, marqueurs))
+  }
+
+  const terminer = useEffectEvent(() => modifier(debut))
   useEffect(() => {
     if (!lecture || !depart) return
     const audio = ecouter(morceau,
       (p, touches) => modifier(e => e.depart === depart && e.mode === 'ecoute' ? { ...e, position:p, touches } : e),
-      () => modifier(debut), { depart, marqueurs:boucle, erreur:alerter })
+      terminer, { depart, marqueurs:boucle, erreur:alerter })
     lecteur.current = audio
     return () => { audio.fermer(); lecteur.current = null }
-  }, [lecture, depart, morceau, boucle, debut])
+  }, [lecture, depart, morceau, boucle])
 
   const entreeMidi = useEffectEvent((n:number) => {
     if (!lecture) jouer(n)
   })
   useEffect(() => connecter(entreeMidi), [])
 
-  function deplacer(p:number) {
+  function deplacer(p:number, points=marqueurs) {
     const cible = { position:p }
-    modifier(lecture ? { ...debut, mode:'ecoute', position:p, depart:cible } : pause(cible))
+    modifier(lecture ? { ...debut, mode:'ecoute', position:p, depart:cible } : pause(cible,points))
   }
 
   function marquer(p:number) {
     const nouveaux = basculerMarqueur(marqueurs, p)
     placer(nouveaux)
     if (nouveaux.length === 2 && (position < nouveaux[0] || position > nouveaux[1])) {
-      deplacer(nouveaux[0])
+      deplacer(nouveaux[0],nouveaux)
     } else if (lecture && (boucle || nouveaux.length === 2)) {
       const reprise = lecteur.current?.curseur() ?? {position}
       modifier({ ...etat, position:reprise.position, depart:reprise })
@@ -112,7 +124,7 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
 
   function basculerLecture() {
     alerter('')
-    if (lecture) modifier(pause(lecteur.current?.curseur() ?? {position}))
+    if (lecture) modifier(pause(lecteur.current?.curseur() ?? {position},marqueurs))
     else {
       const reprise = depart ?? {position:0}
       modifier({ ...debut, mode:'ecoute', position:reprise.position, depart:reprise })
@@ -173,6 +185,12 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
         <Button variant="ghost" size="sm" className="retour" title="Bibliothèque (Échap)" aria-keyshortcuts="Escape" onClick={revenir}>
           <ChevronLeft size={16} /><span>Bibliothèque</span>
         </Button>
+        <Button variant="ghost" size="sm" className="mains" disabled={!droite.disponible}
+          aria-label="Main droite seule" aria-pressed={droiteSeule} onClick={changerMains}
+          title={!droite.disponible ? 'Aucune note de main droite' : droiteSeule ? 'Travailler les deux mains' : 'Travailler la main droite seule'}>
+          {!droiteSeule && <Hand aria-hidden="true" size={17} className="main-gauche" />}
+          <Hand aria-hidden="true" size={droiteSeule ? 21 : 17} />
+        </Button>
         {!mobile && <Button size="sm" className="ecoute" variant={lecture ? "primary" : "default"}
           aria-pressed={lecture} title={actionLecture+' (Espace)'} aria-keyshortcuts="Space" onClick={basculerLecture}>
           {lecture ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
@@ -183,13 +201,13 @@ function Atelier({ mobile, morceau, revenir }: { mobile:boolean, morceau: Morcea
           value={mesure + 1} onChange={e => deplacer(mesures[Number(e.target.value)-1].premiere)} />
         <span>{mesure + 1} / {mesures.length}</span>
       </header>
-      <Partition appuyer={mobile ? appuyer : undefined} morceau={morceau} position={position} deplacer={deplacer} apprendre={!lecture} marqueurs={marqueurs} marquer={marquer} />
+      <Partition appuyer={mobile ? appuyer : undefined} morceau={morceau} position={position} deplacer={deplacer} droiteSeule={!lecture && droiteSeule} marqueurs={marqueurs} marquer={marquer} />
       <footer>
         {erreur && <small role="alert">{erreur}</small>}
         <Clavier complet={complet}
           gauche={touches.filter(n => n.gauche).map(n => n.hauteur)}
           droite={touches.filter(n => !n.gauche).map(n => n.hauteur)}
-          jouer={(n, clavier) => { void sonner(n).catch(() => alerter('Impossible de charger le piano.')); jouer(n, clavier) }} />
+          jouer={n => { void sonner(n).catch(() => alerter('Impossible de charger le piano.')); jouer(n) }} />
       </footer>
     </main>
   </div>

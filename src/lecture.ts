@@ -30,55 +30,36 @@ type Etat = {
   depart?: Curseur
 }
 
-export function exercice({jeu:{etapes}, origine, famille}: Morceau) {
+export function exercice({jeu:{etapes}, origine}: Morceau, droiteSeule=false) {
   const complet = origine !== 'catalogue' && origine !== 'json'
-  const basse = famille === 'Basses'
-  const attendues = (p:number) => etapes[p].notes.filter(n => complet || n.gauche === basse)
+  const attendues = (p:number) => droiteSeule ? etapes[p].notes.filter(n => !n.gauche) : etapes[p].notes
   function prochaine(p:number) {
     while (p < etapes.length && !attendues(p).length) p++
     return p
   }
-  const premiere = Math.min(prochaine(0), etapes.length-1)
-  const debut: Etat = {mode:'pause', position:premiere, jouees:[]}
+  const premiere = prochaine(0)
+  const debut: Etat = {mode:'pause', position:premiere < etapes.length ? premiere : 0, jouees:[]}
 
-  // L'écoute conserve son temps exact, même si on attend la prochaine note après un silence.
-  function pause(depart:Curseur): Etat {
-    let p = depart.position
-    if (!complet && !basse && p % 2 && !attendues(p).length && attendues(p-1).length) p--
-    const cible = prochaine(p)
-    return { ...debut, position:cible < etapes.length ? cible : premiere, depart }
+  // Garder le temps exact de reprise, même si la prochaine note est plus loin.
+  function pause(depart:Curseur, marqueurs:number[]=[]): Etat {
+    const p = depart.position
+    const cible = suiteApprentissage(p, prochaine(p), etapes.length, marqueurs, prochaine)
+    const horsBoucle = marqueurs.length === 2 && p >= marqueurs[0] && p <= marqueurs[1] &&
+      (cible < marqueurs[0] || cible > marqueurs[1])
+    return { ...debut, position:horsBoucle || cible >= etapes.length ? p : cible, depart }
   }
 
-  // Au clavier d’ordinateur, la main droite peut avancer sans jouer l’accompagnement.
-  function prochaineDroite(p:number) {
-    while (p < etapes.length && !etapes[p].notes.some(note => !note.gauche)) p++
-    return p
-  }
-
-  function valider(etat:Etat, n:number, marqueurs:number[], clavier=false): Etat {
+  function valider(etat:Etat, n:number, marqueurs:number[]): Etat {
     if (etat.mode === 'ecoute' || etat.jouees.includes(n)) return etat
-    const droite = clavier && complet && !basse && n >= 60 &&
-      !attendues(etat.position).some(note => note.gauche && note.hauteur===n)
-    const chercher = droite ? prochaineDroite : prochaine
-    const avancer = (p:number, depuis:number) => {
-      const suite = suiteApprentissage(p, chercher(depuis), etapes.length, marqueurs, chercher)
-      // Une boucle de basse seule ne doit pas valider une note située hors de la boucle.
-      if (marqueurs.length === 2 && p >= marqueurs[0] && p <= marqueurs[1] &&
-        (suite < marqueurs[0] || suite > marqueurs[1])) return p
-      return suite
-    }
-    const p = droite ? avancer(etat.position, etat.position) : etat.position
-    if (p >= etapes.length) return etat
-    const cibles = new Set(attendues(p).filter(note => !droite || !note.gauche).map(note => note.hauteur))
+    const p = etat.position
+    const cibles = new Set(attendues(p).map(note => note.hauteur))
     if (!cibles.has(n)) return etat
-    const jouees = [...etat.jouees.filter(note => cibles.has(note)), n]
-    if (jouees.length < cibles.size) return p === etat.position
-      ? { ...etat, jouees } : { ...etat, position:p, jouees, depart:{position:p} }
-    const suite = avancer(p, p + 1)
-    // Une étape validée remplace le point de reprise enregistré à la pause.
+    const jouees = [...etat.jouees, n]
+    if (jouees.length < cibles.size) return { ...etat, jouees }
+    const suite = suiteApprentissage(p, prochaine(p+1), etapes.length, marqueurs, prochaine)
     return { ...debut, position:suite, depart:{position:suite} }
   }
-  return { complet, debut, attendues, pause, valider }
+  return { complet, debut, attendues, pause, valider, disponible:premiere < etapes.length }
 }
 
 export function parcours({etapes,duree}:Jeu, depart:Curseur, points:number[]) {

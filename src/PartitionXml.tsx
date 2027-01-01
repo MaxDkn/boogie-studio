@@ -8,10 +8,10 @@ type Colonne = {
   note: Element, notes: Element[], haut: number, bas: number, x: number, rayon: number
 }
 
-type Props = Reperage & { xml:string, morceau:Morceau, position:number, deplacer:(p:number)=>void, apprendre:boolean, format:Format }
+type Props = Reperage & { xml:string, morceau:Morceau, position:number, deplacer:(p:number)=>void, droiteSeule:boolean, format:Format }
 type Partition = ReturnType<typeof reperes> & Awaited<ReturnType<typeof graver>>
 
-export default function PartitionXml({xml,morceau,position,deplacer,apprendre,format,marqueurs,marquer}: Props) {
+export default function PartitionXml({xml,morceau,position,deplacer,droiteSeule,format,marqueurs,marquer}: Props) {
   const zone = useRef<HTMLDivElement>(null)
   const [colonnes, definirColonnes] = useState<Colonne[]>([])
   const [partition,afficher] = useState<Partition>()
@@ -45,7 +45,7 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
     if (!partition) return
     const actifs:Element[] = []
     for (const {id,gauche} of partition.points[position]) {
-      if (apprendre && (morceau.origine==='catalogue'||morceau.origine==='json') && gauche !== (morceau.famille==='Basses')) continue
+      if (droiteSeule && gauche) continue
       const n = elements.current.get(id)
       if (n) {
         n.setAttribute('data-main',gauche?'g':'d')
@@ -53,7 +53,7 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
       }
     }
     return () => actifs.forEach(n => n.removeAttribute('data-main'))
-  },[partition,page,position,apprendre,morceau])
+  },[partition,page,position,droiteSeule,morceau])
   useLayoutEffect(() => {
     const cadre = zone.current
     if (!cadre || !partition) { definirColonnes([]); return }
@@ -137,7 +137,7 @@ export default function PartitionXml({xml,morceau,position,deplacer,apprendre,fo
 
   if (erreur) return <>
     <small role="alert">Partition indisponible. Affichage simplifié du MIDI.</small>
-    <PartitionMidi {...{morceau,position,deplacer,format,marqueurs,marquer}}/>
+    <PartitionMidi {...{morceau,position,deplacer,format,marqueurs,marquer,droiteSeule}}/>
   </>
   return <>
     <div ref={zone} className="gravure" aria-busy={!partition}

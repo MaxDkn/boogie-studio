@@ -38,14 +38,14 @@ function Tete({ x, hauteur, haut, creuse, becarre }: { x: number, hauteur: numbe
   </g>
 }
 
-type PropsMidi = Partial<Reperage> & { morceau: PisteMidi, position: number, deplacer: (p: number) => void }
-export function PartitionMidi({ morceau, position, deplacer, format, marqueurs, marquer }: PropsMidi & {format:Format}) {
+type PropsMidi = Partial<Reperage> & { droiteSeule?:boolean, morceau: PisteMidi, position: number, deplacer: (p: number) => void }
+export function PartitionMidi({ morceau, position, deplacer, format, marqueurs, marquer, droiteSeule }: PropsMidi & {format:Format}) {
   const {colonnes, lignes:hauteur} = format
   const lignes = useMemo(() => decouper(morceau,colonnes), [morceau,colonnes])
   const page = hauteur * Math.floor((lignes.findIndex(n => n > position) - 1) / hauteur)
   return <div className="partition" style={{gridTemplateRows:'repeat('+hauteur+',minmax(0,1fr))'}}>
     {Array.from({length:hauteur},(_,k)=>page+k).filter(i => i+1 < lignes.length).map(i =>
-      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i,colonnes,marqueurs,marquer}}/>)}
+      <SystemeMidi key={i} {...{morceau,position,deplacer,lignes,i,colonnes,marqueurs,marquer,droiteSeule}}/>)}
   </div>
 }
 
@@ -55,7 +55,7 @@ export function decouper({mesures,jeu}:PisteMidi, colonnes=mesuresParLigne) {
   return [...lignes,jeu.etapes.length]
 }
 
-export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],marquer,colonnes=mesuresParLigne}: PropsMidi & {
+export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],marquer,droiteSeule,colonnes=mesuresParLigne}: PropsMidi & {
   lignes:number[], i:number, colonnes?:number
 }) {
   const { mesures, jeu: { etapes } } = morceau
@@ -100,7 +100,7 @@ export function SystemeMidi({morceau,position,deplacer,lignes,i,marqueurs=[],mar
           const bout = direction > 0 ? haut-29 : bas+29
           const duree = Math.max(...accord.map(n => n.noires))
           const crochets = duree < .35 ? 2 : duree < .73 ? 1 : 0
-          return <g key={Number(gauche)} data-portee={gauche ? 'g' : 'd'} color={actif ? gauche ? 'var(--bleu)' : 'var(--orange)' : 'currentColor'}>
+          return <g key={Number(gauche)} data-portee={gauche ? 'g' : 'd'} color={actif && !(droiteSeule && gauche) ? gauche ? 'var(--bleu)' : 'var(--orange)' : 'currentColor'}>
             {duree < 3.5 && <path d={`M${hampe} ${direction > 0 ? bas : haut}V${bout}`} stroke="currentColor" strokeWidth="1.45" />}
             {Array.from({length: crochets}, (_,j) => <path key={j} transform={`translate(${hampe} ${bout+direction*j*6}) scale(1 ${direction})`}
               d="M0 0 C1 7 15 8 8 23 C11 11 1 11 0 7Z" fill="currentColor" />)}

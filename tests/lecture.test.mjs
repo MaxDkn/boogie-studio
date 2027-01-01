@@ -200,12 +200,15 @@ test('Web MIDI est facultatif, branche les nouveaux pianos et ferme les entrées
   assert.ok(ferme)
 })
 
-test('Le clavier peut travailler la droite seule sans modifier le jeu au piano ou à la souris', () => {
+test('La main droite seule ignore les basses, attend les accords et respecte les boucles', () => {
   const etapes = [[48],[48,60,64],[55],[62],[48,65]].map(notes => ({
     notes: notes.map(hauteur => ({hauteur, gauche:hauteur < 60}))
   }))
-  const { debut, valider, pause } = exercice({jeu:{etapes}, origine:'paire', famille:'Mixtes'})
-  const clavier = (etat, n, boucle=[]) => valider(etat, n, boucle, true)
+  const morceau = {jeu:{etapes}, origine:'paire', famille:'Mixtes'}
+  const { debut, valider, pause } = exercice(morceau, true)
+  assert.equal(debut.position, 1)
+  assert.equal(valider(debut,48,[]),debut)
+  const clavier = (etat, n, boucle=[]) => valider(etat, n, boucle)
   assert.equal(clavier(debut, 61), debut)
   const accord = clavier(debut, 60)
   assert.equal(accord.position, 1)
@@ -216,21 +219,40 @@ test('Le clavier peut travailler la droite seule sans modifier le jeu au piano o
   assert.equal(clavier(suite, 62, [1,3]).position, 1)
   assert.equal(clavier(suite, 62).position, 4)
   assert.equal(clavier(pause({position:4}), 65).position, 1)
-  const deuxMains = valider(valider(pause({position:1}), 60, []), 64, [])
+  const ensemble = exercice(morceau)
+  const deuxMains = ensemble.valider(ensemble.valider(ensemble.pause({position:1}), 60, []), 64, [])
   assert.equal(deuxMains.position, 1)
-  assert.equal(valider(deuxMains, 48, []).position, 2)
-  assert.equal(clavier(debut, 48).position, 1)
+  assert.equal(ensemble.valider(deuxMains, 48, []).position, 2)
+  assert.equal(ensemble.valider(ensemble.debut, 48, []).position, 1)
   const croisement = exercice({origine:'midi',jeu:{etapes:[
     {notes:[{hauteur:62,gauche:true}]}, {notes:[{hauteur:72,gauche:false}]}
   ]}})
-  assert.equal(croisement.valider(croisement.debut,62,[],true).position,1)
+  assert.equal(croisement.valider(croisement.debut,62,[]).position,1)
 })
 
 test('Un passage limité à la basse ne laisse pas le clavier sortir de la boucle', () => {
   const etapes = [60,48,55,64].map(hauteur => ({notes:[{hauteur,gauche:hauteur < 60}]}))
-  const { pause, valider } = exercice({jeu:{etapes}, origine:'paire', famille:'Mixtes'})
-  const etat = pause({position:1})
-  assert.equal(valider(etat, 64, [1,2], true), etat)
-  assert.equal(valider(etat, 60, [1,2], true), etat)
-  assert.equal(valider(etat, 48, [1,2], true).position, 2)
+  const morceau = {jeu:{etapes}, origine:'paire', famille:'Mixtes'}
+  const { pause, valider } = exercice(morceau,true)
+  const etat = pause({position:1},[1,2])
+  assert.equal(etat.position,1)
+  for (const note of [64,60,48]) assert.equal(valider(etat,note,[1,2]),etat)
+  assert.equal(exercice(morceau).valider(etat,48,[1,2]).position,2)
+})
+
+test('Le changement de main conserve le point de reprise et utilise la portée même sous le do central', () => {
+  const etapes = [{notes:[{hauteur:62,gauche:true}]},{notes:[{hauteur:55,gauche:false}]},
+    {notes:[{hauteur:48,gauche:true},{hauteur:60,gauche:false}]}]
+  const morceau = {jeu:{etapes}, origine:'catalogue'}
+  const droite = exercice(morceau,true)
+  const ensemble = exercice(morceau)
+  const depart = {position:0,temps:0.12}
+  const etat = droite.pause(depart)
+  assert.equal(etat.position,1)
+  assert.equal(ensemble.pause(etat.depart).position,0)
+  assert.deepEqual(etat.depart,depart)
+  assert.equal(droite.valider(etat,55,[]).position,2)
+  assert.equal(ensemble.attendues(2).length,2)
+  assert.equal(droite.attendues(2).length,1)
+  assert.equal(exercice({jeu:{etapes:etapes.slice(0,1)}},true).disponible,false)
 })

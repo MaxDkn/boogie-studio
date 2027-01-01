@@ -9,18 +9,18 @@ const noms = ['Do', 'Ré♭', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Sol♭', 'Sol', 'La�
 const doCentral = 60
 const lettres = 'QZSEDFTGYHUJK'
 
-type Props = { complet: boolean, gauche: number[], droite: number[], jouer: (n: number, clavier?: boolean) => void }
+type Props = { complet: boolean, gauche: number[], droite: number[], jouer: (n: number) => void }
 
 export default function Clavier({ complet, gauche, droite, jouer }: Props) {
   const blanches = complet ? piano : central
   const appuis = useRef(new Map<string, number>())
   const positions = useRef(new Map<string, {x:number, y:number}>())
   const [actives, afficher] = useState<number[]>([])
-  function appuyer(id:string, n:number, clavier=false) {
+  function appuyer(id:string, n:number) {
     if (appuis.current.get(id) === n) return
     appuis.current.set(id, n)
     afficher([...appuis.current.values()])
-    jouer(n, clavier)
+    jouer(n)
   }
   function relacher(id:string) {
     positions.current.delete(id)
@@ -30,7 +30,7 @@ export default function Clavier({ complet, gauche, droite, jouer }: Props) {
     const index = e.key.length === 1 ? lettres.indexOf(e.key.toUpperCase()) : -1
     if (index < 0) return
     e.preventDefault()
-    if (!e.repeat) appuyer(e.code || e.key.toUpperCase(), doCentral + index, true)
+    if (!e.repeat) appuyer(e.code || e.key.toUpperCase(), doCentral + index)
   })
   useEffect(() => {
     const lever = (e:KeyboardEvent) => relacher(e.code || e.key.toUpperCase())
